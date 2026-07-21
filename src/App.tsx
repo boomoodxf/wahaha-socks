@@ -1,10 +1,11 @@
 import { HashRouter, Routes, Route, useLocation, useNavigate } from 'react-router-dom';
-import { AnimatePresence } from 'framer-motion';
+import { AnimatePresence, MotionConfig } from 'framer-motion';
 import Home from './pages/Home';
 import AddProduct from './pages/AddProduct';
 import ProductDetail from './pages/ProductDetail';
 import { App as CapacitorApp } from '@capacitor/app';
 import { useEffect, useRef } from 'react';
+import type { PageDirection } from './lib/pageTransition';
 
 function AnimatedRoutes() {
   const location = useLocation();
@@ -20,29 +21,31 @@ function AnimatedRoutes() {
 
   const prevPath = prevLocationRef.current;
   const currentPath = location.pathname;
-  const direction: 'forward' | 'backward' = getPageLevel(currentPath) > getPageLevel(prevPath) ? 'forward' : 'backward';
+  const direction: PageDirection = getPageLevel(currentPath) > getPageLevel(prevPath)
+    ? 'forward'
+    : 'backward';
 
   useEffect(() => {
     prevLocationRef.current = location.pathname;
   }, [location.pathname]);
 
   useEffect(() => {
-    CapacitorApp.addListener('backButton', ({ canGoBack }) => {
+    const listener = CapacitorApp.addListener('backButton', () => {
       if (location.pathname !== '/') {
         navigate(-1);
       } else {
-        CapacitorApp.exitApp();
+        void CapacitorApp.exitApp();
       }
     });
 
     return () => {
-      CapacitorApp.removeAllListeners();
+      void listener.then((handle) => handle.remove());
     };
-  }, [navigate, location]);
+  }, [navigate, location.pathname]);
 
   return (
-    <div style={{ position: 'relative', width: '100%', height: '100vh', overflowX: 'hidden', overflowY: 'visible' }}>
-      <AnimatePresence initial={false} mode="sync">
+    <div className="app-viewport">
+      <AnimatePresence initial={false} mode="sync" custom={direction}>
         <Routes location={location} key={location.pathname}>
           <Route path="/" element={<Home direction={direction} />} />
           <Route path="/add" element={<AddProduct direction={direction} />} />
@@ -56,9 +59,11 @@ function AnimatedRoutes() {
 
 function App() {
   return (
-    <HashRouter>
-      <AnimatedRoutes />
-    </HashRouter>
+    <MotionConfig reducedMotion="user">
+      <HashRouter>
+        <AnimatedRoutes />
+      </HashRouter>
+    </MotionConfig>
   );
 }
 

@@ -2,7 +2,7 @@
 
 ## 1. Tech Stack
 
-* **Frontend Framework**: React (Vite) + TypeScript
+* **Android UI Layer**: React (Vite) + TypeScript, bundled into the Capacitor Android WebView
 
 * **Styling**: Tailwind CSS
 
@@ -91,13 +91,19 @@ src/
 
   * Define variants for "Slide Left" and "Slide Right".
 
-* **Responsive Layout**:
+* **Android Layout**:
 
   * Use Tailwind's grid system (`grid-cols-2 md:grid-cols-4`) for the product list.
 
-  * `Vaul` drawer automatically handles mobile vs desktop behavior (or use a modal for desktop).
+  * `Vaul` drawer is configured for Android touch interaction and safe-area layouts.
 
-## 6. Development Phases
+## 6. Android Build Flow
+
+1. Build the React resources with `npm run build`.
+2. Synchronize the generated resources with `npx cap sync android`.
+3. Build and sign the Android APK from the `android/` Gradle project.
+
+## 7. Development Phases
 
 1. **Setup**: Initialize project, install deps, setup Supabase.
 2. **Backend**: Create table and storage bucket.

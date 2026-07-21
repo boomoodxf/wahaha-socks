@@ -1,6 +1,6 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, Camera, Upload, X, Copy, Check } from 'lucide-react';
+import { ArrowLeft, Camera, Upload, X, Copy, Check, LoaderCircle } from 'lucide-react';
 import { motion, AnimatePresence, Reorder } from 'framer-motion';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
@@ -8,7 +8,6 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { THICKNESS_OPTIONS, MATERIAL_OPTIONS, CROTCH_TYPE_OPTIONS, Product } from '@/types';
 import { useProductStore } from '@/store/useProductStore';
 import { Camera as CapacitorCamera, CameraResultType, CameraSource } from '@capacitor/camera';
-import { Capacitor } from '@capacitor/core';
 import { Clipboard } from '@capacitor/clipboard';
 import { FilePicker } from '@capawesome/capacitor-file-picker';
 import { pageTransition, pageVariants } from '@/lib/pageTransition';
@@ -47,10 +46,8 @@ export default function AddProduct({ direction }: { direction: 'forward' | 'back
   const [showMainButtonIndex, setShowMainButtonIndex] = useState<number | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isCopied, setIsCopied] = useState(false);
-  // Removed long-press popup state (no longer allow "Set as main image" via long-press)
-  const imageInputRef = useRef<HTMLInputElement>(null);
 
-  const { register, handleSubmit, watch, reset, setValue, getValues, formState: { errors } } = useForm<ProductFormValues>({
+  const { register, handleSubmit, watch, reset, getValues, formState: { errors } } = useForm<ProductFormValues>({
     resolver: zodResolver(productSchema),
     defaultValues: {
       thickness_select: '10D', // Default
@@ -147,55 +144,20 @@ export default function AddProduct({ direction }: { direction: 'forward' | 'back
 
   const pickImages = async () => {
     try {
-      if (Capacitor.isNativePlatform()) {
-        const result = await FilePicker.pickImages({
-          readData: true,
-          limit: 0,
-        });
+      const result = await FilePicker.pickImages({
+        readData: true,
+        limit: 0,
+      });
 
-        const newImages = result.files
-          .filter((file) => Boolean(file.data))
-          .map((file) => `data:${file.mimeType || 'image/jpeg'};base64,${file.data}`);
+      const newImages = result.files
+        .filter((file) => Boolean(file.data))
+        .map((file) => `data:${file.mimeType || 'image/jpeg'};base64,${file.data}`);
 
-        if (newImages.length > 0) {
-          setImagePreviews((prev) => [...prev, ...newImages]);
-        }
-
-        return;
-      }
-
-      if (imageInputRef.current) {
-        imageInputRef.current.value = '';
-        imageInputRef.current.click();
+      if (newImages.length > 0) {
+        setImagePreviews((prev) => [...prev, ...newImages]);
       }
     } catch (error) {
-        console.error('Gallery error:', error);
-    }
-  };
-
-  const handleImageInputChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = e.target.files;
-    if (!files || files.length === 0) return;
-
-    try {
-      const images = await Promise.all(
-        Array.from(files).map(
-          (file) =>
-            new Promise<string>((resolve, reject) => {
-              const reader = new FileReader();
-              reader.onload = () => resolve(reader.result as string);
-              reader.onerror = () => reject(reader.error);
-              reader.readAsDataURL(file);
-            })
-        )
-      );
-
-      setImagePreviews((prev) => [...prev, ...images]);
-    } catch (error) {
-      console.error('Web gallery parse error:', error);
-      alert('读取图片失败，请重试');
-    } finally {
-      e.target.value = '';
+      console.error('Android gallery error:', error);
     }
   };
 
@@ -213,17 +175,6 @@ export default function AddProduct({ direction }: { direction: 'forward' | 'back
       return items;
     });
     setShowMainButtonIndex(null);
-  };
-
-
-  const handleDragEnd = (result: any) => {
-    if (!result.destination) return;
-    
-    const items = Array.from(imagePreviews);
-    const [reorderedItem] = items.splice(result.source.index, 1);
-    items.splice(result.destination.index, 0, reorderedItem);
-    
-    setImagePreviews(items);
   };
 
 
@@ -285,37 +236,27 @@ export default function AddProduct({ direction }: { direction: 'forward' | 'back
   };
 
   return (
-    <motion.div 
-      className="min-h-screen bg-gray-50 flex flex-col" 
+    <motion.div
+      className="page-shell bg-gray-50 flex flex-col"
       custom={direction}
       variants={pageVariants}
       initial="enter"
       animate="center"
       exit="exit"
       transition={pageTransition}
-      style={{ 
-        position: 'absolute', 
-        top: 0, 
-        left: 0, 
-        right: 0, 
-        bottom: 0,
-        height: '100vh',
-        overflow: 'hidden',
-        willChange: 'transform'
-      }}
     >
       <header
-        className="fixed top-0 left-0 right-0 bg-white border-b shadow-sm z-50 flex items-center px-4"
+        className="fixed top-0 left-0 right-0 bg-white/95 backdrop-blur-sm border-b shadow-sm z-50 flex items-center px-4"
         style={{ paddingTop: 'max(env(safe-area-inset-top), 35px)', paddingBottom: '1rem' }}
       >
-          <button onClick={() => navigate(-1)} className="w-8 h-8 flex items-center justify-center rounded-full hover:bg-gray-100 transition-colors">
+          <button type="button" aria-label="返回" onClick={() => navigate(-1)} className="w-8 h-8 flex items-center justify-center rounded-full hover:bg-gray-100 active:scale-90 transition-[background-color,transform]">
             <ArrowLeft />
           </button>
           <h1 className="flex-1 text-lg font-bold text-center pr-8">{routeId ? '编辑商品' : '添加新商品'}</h1>
         </header>
 
         <main
-          className="flex-1 overflow-y-auto p-4 pb-32"
+          className="scroll-area flex-1 overflow-y-auto p-4 pb-32"
           style={{ paddingTop: 'calc(max(env(safe-area-inset-top), 35px) + 76px)' }}
         >
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
@@ -347,7 +288,7 @@ export default function AddProduct({ direction }: { direction: 'forward' | 'back
                     drag
                     dragConstraints={{ left: 0, right: 0, top: 0, bottom: 0 }}
                     dragElastic={0.1}
-                    whileTap={{ scale: 1 }}
+                    whileTap={{ scale: 0.98 }}
                     onClick={(e) => {
                       e.stopPropagation();
                       setShowMainButtonIndex((prev) => (prev === index ? null : index));
@@ -444,19 +385,30 @@ export default function AddProduct({ direction }: { direction: 'forward' | 'back
                             {...register('crotch_type_select')}
                             className="hidden peer"
                         />
-                        <span className="px-3 py-2 rounded-lg border bg-white text-sm text-gray-600 peer-checked:bg-black peer-checked:text-white peer-checked:border-black transition-colors block">
+                        <span className="px-3 py-2 rounded-lg border bg-white text-sm text-gray-600 peer-checked:bg-black peer-checked:text-white peer-checked:border-black transition-[color,background-color,border-color,transform] duration-200 active:scale-95 block">
                             {opt.label}
                         </span>
                     </label>
                 ))}
             </div>
-            {selectedCrotch === 'Other' && (
-                <input 
-                  {...register('crotch_type_custom')}
-                  className="w-full mt-2 p-3 rounded-lg border border-gray-200 focus:outline-none focus:ring-2 focus:ring-black"
-                  placeholder="输入自定义裆型"
-                />
-            )}
+            <AnimatePresence initial={false}>
+              {selectedCrotch === 'Other' && (
+                <motion.div
+                  key="custom-crotch"
+                  initial={{ height: 0, opacity: 0, y: -6 }}
+                  animate={{ height: 'auto', opacity: 1, y: 0 }}
+                  exit={{ height: 0, opacity: 0, y: -6 }}
+                  transition={{ duration: 0.22, ease: [0.22, 0.61, 0.36, 1] }}
+                  className="overflow-hidden"
+                >
+                  <input
+                    {...register('crotch_type_custom')}
+                    className="w-full mt-2 p-3 rounded-lg border border-gray-200 focus:outline-none focus:ring-2 focus:ring-black"
+                    placeholder="输入自定义裆型"
+                  />
+                </motion.div>
+              )}
+            </AnimatePresence>
             {errors.crotch_type_select && <p className="text-red-500 text-xs">{errors.crotch_type_select.message}</p>}
           </div>
 
@@ -472,20 +424,31 @@ export default function AddProduct({ direction }: { direction: 'forward' | 'back
                             {...register('thickness_select')}
                             className="hidden peer"
                         />
-                        <span className="px-3 py-2 rounded-lg border bg-white text-sm text-gray-600 peer-checked:bg-black peer-checked:text-white peer-checked:border-black transition-colors block text-center">
+                        <span className="px-3 py-2 rounded-lg border bg-white text-sm text-gray-600 peer-checked:bg-black peer-checked:text-white peer-checked:border-black transition-[color,background-color,border-color,transform] duration-200 active:scale-95 block text-center">
                             {opt === 'Other' ? '其他' : opt}
                         </span>
                     </label>
                 ))}
             </div>
             
-            {selectedThickness === 'Other' && (
-                <input 
-                  {...register('thickness_custom')}
-                  className="w-full mt-2 p-3 rounded-lg border border-gray-200 focus:outline-none focus:ring-2 focus:ring-black"
-                  placeholder="输入自定义厚度 (例如: 80D)"
-                />
-            )}
+            <AnimatePresence initial={false}>
+              {selectedThickness === 'Other' && (
+                <motion.div
+                  key="custom-thickness"
+                  initial={{ height: 0, opacity: 0, y: -6 }}
+                  animate={{ height: 'auto', opacity: 1, y: 0 }}
+                  exit={{ height: 0, opacity: 0, y: -6 }}
+                  transition={{ duration: 0.22, ease: [0.22, 0.61, 0.36, 1] }}
+                  className="overflow-hidden"
+                >
+                  <input
+                    {...register('thickness_custom')}
+                    className="w-full mt-2 p-3 rounded-lg border border-gray-200 focus:outline-none focus:ring-2 focus:ring-black"
+                    placeholder="输入自定义厚度 (例如: 80D)"
+                  />
+                </motion.div>
+              )}
+            </AnimatePresence>
              {errors.thickness_select && <p className="text-red-500 text-xs">{errors.thickness_select.message}</p>}
           </div>
 
@@ -501,19 +464,30 @@ export default function AddProduct({ direction }: { direction: 'forward' | 'back
                             {...register('material_select')}
                             className="hidden peer"
                         />
-                        <span className="px-3 py-2 rounded-lg border bg-white text-sm text-gray-600 peer-checked:bg-black peer-checked:text-white peer-checked:border-black transition-colors block">
+                        <span className="px-3 py-2 rounded-lg border bg-white text-sm text-gray-600 peer-checked:bg-black peer-checked:text-white peer-checked:border-black transition-[color,background-color,border-color,transform] duration-200 active:scale-95 block">
                             {opt.label}
                         </span>
                     </label>
                 ))}
             </div>
-            {selectedMaterial === 'Other' && (
-                <input 
-                  {...register('material_custom')}
-                  className="w-full mt-2 p-3 rounded-lg border border-gray-200 focus:outline-none focus:ring-2 focus:ring-black"
-                  placeholder="输入自定义材质"
-                />
-            )}
+            <AnimatePresence initial={false}>
+              {selectedMaterial === 'Other' && (
+                <motion.div
+                  key="custom-material"
+                  initial={{ height: 0, opacity: 0, y: -6 }}
+                  animate={{ height: 'auto', opacity: 1, y: 0 }}
+                  exit={{ height: 0, opacity: 0, y: -6 }}
+                  transition={{ duration: 0.22, ease: [0.22, 0.61, 0.36, 1] }}
+                  className="overflow-hidden"
+                >
+                  <input
+                    {...register('material_custom')}
+                    className="w-full mt-2 p-3 rounded-lg border border-gray-200 focus:outline-none focus:ring-2 focus:ring-black"
+                    placeholder="输入自定义材质"
+                  />
+                </motion.div>
+              )}
+            </AnimatePresence>
             {errors.material_select && <p className="text-red-500 text-xs">{errors.material_select.message}</p>}
           </div>
 
@@ -551,13 +525,16 @@ export default function AddProduct({ direction }: { direction: 'forward' | 'back
 
           {/* Fixed Bottom Action Bar */}
           <div className="shrink-0 p-4">
-            <button
+            <motion.button
               type="submit"
               disabled={isSubmitting}
-              className="w-full bg-black text-white py-4 rounded-xl font-bold text-lg shadow-lg active:scale-[0.98] transition-transform disabled:opacity-50"
+              whileTap={isSubmitting ? undefined : { scale: 0.98 }}
+              transition={{ type: 'spring', stiffness: 500, damping: 30 }}
+              className="w-full bg-black text-white py-4 rounded-xl font-bold text-lg shadow-lg disabled:opacity-50 flex items-center justify-center gap-2"
             >
+              {isSubmitting && <LoaderCircle size={20} className="animate-spin" />}
               {isSubmitting ? '保存中...' : '保存商品'}
-            </button>
+            </motion.button>
           </div>
 
           </div>
@@ -565,15 +542,6 @@ export default function AddProduct({ direction }: { direction: 'forward' | 'back
         </form>
       </main>
       
-      <input
-        ref={imageInputRef}
-        type="file"
-        accept="image/*"
-        multiple
-        className="hidden"
-        onChange={handleImageInputChange}
-      />
-
       {/* Long Press Menu */}
       
     </motion.div>

@@ -58,9 +58,9 @@ The Product Record App is a mobile-first application designed to help users reco
 ## 4. UI/UX Requirements
 - **Design Style**: Clean, modern, mobile-first.
 - **Animations**: Smooth transitions, especially for the Detail Page entry (Right-to-Left).
-- **Responsiveness**: Must look good on mobile devices and function usability on desktop browsers.
+- **Device Support**: Optimized for Android phones and tablets inside the Capacitor WebView.
 
 ## 5. Technical Constraints
-- **Platform**: Web Application (PWA ready).
+- **Platform**: Android application built with Capacitor.
 - **Backend**: Supabase (Database + Storage).
 - **Frontend**: React + Tailwind CSS.

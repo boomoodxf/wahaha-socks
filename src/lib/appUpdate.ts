@@ -1,5 +1,5 @@
 import { App } from '@capacitor/app';
-import { Capacitor, registerPlugin } from '@capacitor/core';
+import { registerPlugin } from '@capacitor/core';
 
 type ReleaseAsset = {
   name: string;
@@ -78,10 +78,5 @@ export const checkForAppUpdate = async (): Promise<AppUpdateInfo> => {
 };
 
 export const installLatestApk = async (apkUrl: string, fileName: string) => {
-  if (!Capacitor.isNativePlatform()) {
-    window.open(apkUrl, '_blank', 'noopener,noreferrer');
-    return;
-  }
-
   await AndroidUpdater.installApk({ apkUrl, fileName });
 };

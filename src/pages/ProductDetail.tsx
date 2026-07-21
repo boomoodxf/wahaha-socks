@@ -16,10 +16,10 @@ export default function ProductDetail({ direction }: { direction: 'forward' | 'b
   const [isCopiedLink, setIsCopiedLink] = useState(false);
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
   const [slideDirection, setSlideDirection] = useState(1);
-  const [touchStartY, setTouchStartY] = useState(0);
-  const [touchEndY, setTouchEndY] = useState(0);
+  const touchStartY = useRef(0);
+  const touchEndY = useRef(0);
   const [showImageModal, setShowImageModal] = useState(false);
-  const [modalTouchStartY, setModalTouchStartY] = useState(0);
+  const modalTouchStartY = useRef(0);
   const [modalDragY, setModalDragY] = useState(0);
   const [zoomScale, setZoomScale] = useState(1);
   const [zoomX, setZoomX] = useState(0);
@@ -39,35 +39,24 @@ export default function ProductDetail({ direction }: { direction: 'forward' | 'b
   const routeId = id ? safeDecode(id) : '';
   const product = products.find((p) => String(p.id) === String(routeId)) || null;
 
-  if (product && previousProductIdRef.current !== product.id) {
-    previousProductIdRef.current = product.id;
-    if (currentImageIndex !== 0) {
+  useEffect(() => {
+    const productId = product?.id ?? null;
+    if (previousProductIdRef.current !== productId) {
+      previousProductIdRef.current = productId;
       setCurrentImageIndex(0);
+      setSlideDirection(1);
     }
-  }
-
-  if (!product) {
-    return (
-      <div className="min-h-screen flex flex-col items-center justify-center gap-4 bg-white px-4">
-        <p className="text-gray-700">商品不存在或已被删除</p>
-        <button
-          onClick={() => navigate('/')}
-          className="px-4 py-2 rounded-lg bg-black text-white"
-        >
-          返回首页
-        </button>
-      </div>
-    );
-  }
+  }, [product?.id]);
 
   const getLabel = (options: {label: string, value: string}[], value: string | null) => {
     return options.find(o => o.value === value)?.label || value;
   };
 
   const handleDelete = () => {
+    if (!product) return;
     if (window.confirm('确定要删除这个商品吗？')) {
       deleteProduct(product.id);
-      window.location.hash = '#/';
+      navigate('/', { replace: true });
     }
   };
 
@@ -86,40 +75,43 @@ export default function ProductDetail({ direction }: { direction: 'forward' | 'b
     }
   };
 
-  const images = [product.cover_url, product.cover_url_2].filter(Boolean) as string[];
+  const images = product ? [product.cover_url, product.cover_url_2].filter(Boolean) as string[] : [];
   const safeImageIndex = images.length === 0 ? 0 : currentImageIndex % images.length;
   const hasMultipleImages = images.length > 1;
 
   const nextImage = () => {
+    if (images.length === 0) return;
     setSlideDirection(1);
     setCurrentImageIndex((prev) => (prev + 1) % images.length);
   };
 
   const prevImage = () => {
+    if (images.length === 0) return;
     setSlideDirection(-1);
     setCurrentImageIndex((prev) => (prev - 1 + images.length) % images.length);
   };
 
   const handleTouchStart = (e: React.TouchEvent) => {
-    setTouchStartY(e.targetTouches[0].clientY);
+    touchStartY.current = e.targetTouches[0].clientY;
+    touchEndY.current = e.targetTouches[0].clientY;
   };
 
   const handleTouchMove = (e: React.TouchEvent) => {
-    setTouchEndY(e.targetTouches[0].clientY);
+    touchEndY.current = e.targetTouches[0].clientY;
   };
 
   const handleTouchEnd = () => {
-    if (!touchStartY || !touchEndY) return;
+    if (!touchStartY.current || !touchEndY.current) return;
 
-    const deltaY = touchEndY - touchStartY;
+    const deltaY = touchEndY.current - touchStartY.current;
     const isSwipeDownToExpand = deltaY > 70;
 
     if (isSwipeDownToExpand) {
       setShowImageModal(true);
     }
 
-    setTouchStartY(0);
-    setTouchEndY(0);
+    touchStartY.current = 0;
+    touchEndY.current = 0;
   };
 
   const handleModalTouchStart = (e: React.TouchEvent) => {
@@ -134,7 +126,7 @@ export default function ProductDetail({ direction }: { direction: 'forward' | 'b
       return;
     }
 
-    setModalTouchStartY(e.targetTouches[0].clientY);
+    modalTouchStartY.current = e.targetTouches[0].clientY;
     setModalDragY(0);
   };
 
@@ -158,9 +150,9 @@ export default function ProductDetail({ direction }: { direction: 'forward' | 'b
       return;
     }
 
-    if (!modalTouchStartY) return;
+    if (!modalTouchStartY.current) return;
     const currentY = e.targetTouches[0].clientY;
-    const diff = currentY - modalTouchStartY;
+    const diff = currentY - modalTouchStartY.current;
     if (diff > 0) {
       setModalDragY(diff);
     }
@@ -176,7 +168,7 @@ export default function ProductDetail({ direction }: { direction: 'forward' | 'b
       setShowImageModal(false);
     }
     setModalDragY(0);
-    setModalTouchStartY(0);
+    modalTouchStartY.current = 0;
   };
 
   useEffect(() => {
@@ -189,33 +181,47 @@ export default function ProductDetail({ direction }: { direction: 'forward' | 'b
     }
   }, [showImageModal]);
 
+  if (!product) {
+    return (
+      <motion.div
+        className="page-shell flex flex-col items-center justify-center gap-4 bg-white px-4"
+        custom={direction}
+        variants={pageVariants}
+        initial="enter"
+        animate="center"
+        exit="exit"
+        transition={pageTransition}
+      >
+        <p className="text-gray-700">商品不存在或已被删除</p>
+        <motion.button
+          type="button"
+          whileTap={{ scale: 0.96 }}
+          onClick={() => navigate('/')}
+          className="px-4 py-2 rounded-lg bg-black text-white"
+        >
+          返回首页
+        </motion.button>
+      </motion.div>
+    );
+  }
+
   return (
-    <motion.div 
-      className="bg-white"
+    <motion.div
+      className="page-shell bg-white"
       custom={direction}
       variants={pageVariants}
       initial="enter"
       animate="center"
       exit="exit"
       transition={pageTransition}
-      style={{ 
-        position: 'absolute', 
-        top: 0, 
-        left: 0, 
-        right: 0, 
-        bottom: 0,
-        height: '100vh',
-        overflow: 'hidden',
-        willChange: 'transform'
-      }}
     >
       <header 
-        className="fixed top-0 left-0 right-0 bg-white shadow-sm z-50 flex items-center justify-between px-4"
+        className="fixed top-0 left-0 right-0 bg-white/95 backdrop-blur-sm shadow-sm z-50 flex items-center justify-between px-4"
         style={{ paddingTop: 'max(env(safe-area-inset-top), 35px)', paddingBottom: '1rem' }}
       >
         <button 
           onClick={() => navigate(-1)} 
-          className="w-8 h-8 flex items-center justify-center rounded-full hover:bg-gray-100 transition-colors"
+          className="w-8 h-8 flex items-center justify-center rounded-full hover:bg-gray-100 active:scale-90 transition-[background-color,transform]"
         >
           <ArrowLeft size={24} />
         </button>
@@ -225,13 +231,13 @@ export default function ProductDetail({ direction }: { direction: 'forward' | 'b
         <div className="flex items-center gap-1">
             <button 
               onClick={() => navigate(`/edit/${product.id}`)}
-              className="w-8 h-8 flex items-center justify-center rounded-full hover:bg-gray-100 transition-colors"
+              className="w-8 h-8 flex items-center justify-center rounded-full hover:bg-gray-100 active:scale-90 transition-[background-color,transform]"
             >
               <Pencil size={20} />
             </button>
             <button 
               onClick={handleDelete}
-              className="w-8 h-8 flex items-center justify-center rounded-full hover:bg-gray-100 text-red-500 transition-colors"
+              className="w-8 h-8 flex items-center justify-center rounded-full hover:bg-gray-100 active:scale-90 text-red-500 transition-[background-color,transform]"
             >
               <Trash2 size={20} />
             </button>
@@ -239,18 +245,18 @@ export default function ProductDetail({ direction }: { direction: 'forward' | 'b
       </header>
 
       <div
-        className="absolute inset-0 overflow-y-auto bg-white"
+        className="scroll-area absolute inset-0 overflow-y-auto bg-white"
         style={{ paddingTop: 'calc(max(env(safe-area-inset-top), 35px) + 60px)' }}
       >
         {/* Hero Image with Carousel */}
         <div
-          className="w-full h-[60vh] bg-gray-100 relative overflow-hidden cursor-pointer"
+          className="product-hero w-full bg-gray-100 relative overflow-hidden cursor-pointer"
           onTouchStart={handleTouchStart}
           onTouchMove={handleTouchMove}
           onTouchEnd={handleTouchEnd}
         >
           {images.length > 0 ? (
-            <AnimatePresence initial={false} custom={slideDirection}>
+            <AnimatePresence initial={false} custom={slideDirection} mode="popLayout">
               <motion.img
                 key={images[safeImageIndex]}
                 src={images[safeImageIndex]}
@@ -273,10 +279,12 @@ export default function ProductDetail({ direction }: { direction: 'forward' | 'b
                 exit="exit"
                 transition={{
                   type: 'spring',
-                  stiffness: 320,
-                  damping: 34
+                  stiffness: 360,
+                  damping: 36,
+                  mass: 0.85,
                 }}
                 drag={hasMultipleImages ? 'x' : false}
+                onTap={() => setShowImageModal(true)}
                 dragConstraints={{ left: 0, right: 0 }}
                 dragElastic={0.18}
                 onDragEnd={(_, info) => {
@@ -402,15 +410,15 @@ export default function ProductDetail({ direction }: { direction: 'forward' | 'b
                     className="absolute inset-0 bg-black/60 backdrop-blur-sm"
                 />
                 <motion.div
-                    initial={{ y: '100%' }}
-                    animate={{ y: 0 }}
-                    exit={{ y: '100%' }}
-                    transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-                    className="relative bg-white w-full max-w-md rounded-t-2xl sm:rounded-2xl p-6 space-y-6 m-4"
+                    initial={{ y: 48, opacity: 0, scale: 0.98 }}
+                    animate={{ y: 0, opacity: 1, scale: 1 }}
+                    exit={{ y: 32, opacity: 0, scale: 0.98 }}
+                    transition={{ type: 'spring', damping: 30, stiffness: 380 }}
+                    className="relative bg-white w-full max-w-md rounded-t-3xl sm:rounded-2xl p-6 space-y-6 m-0 sm:m-4 shadow-2xl"
                 >
                     <div className="flex justify-between items-center">
                         <h3 className="text-xl font-bold">商品链接</h3>
-                        <button onClick={() => setShowLinkModal(false)} className="p-2 bg-gray-100 rounded-full">
+                        <button type="button" aria-label="关闭商品链接" onClick={() => setShowLinkModal(false)} className="p-2 bg-gray-100 rounded-full active:scale-90 transition-transform">
                             <X size={20} />
                         </button>
                     </div>
@@ -443,14 +451,14 @@ export default function ProductDetail({ direction }: { direction: 'forward' | 'b
                     className="absolute inset-0 bg-black"
                 />
                 <motion.div
-                  initial={{ scale: 1, opacity: 0 }}
+                  initial={{ scale: 0.96, opacity: 0 }}
                   animate={{
                       scale: 1,
                       opacity: Math.max(0, 1 - modalDragY / 300),
                       y: modalDragY
                     }}
-                    exit={{ scale: 1, opacity: 0 }}
-                    transition={{ type: 'spring', damping: 25, stiffness: 300 }}
+                    exit={{ scale: 0.96, opacity: 0 }}
+                    transition={{ type: 'spring', damping: 30, stiffness: 360 }}
                      className="relative w-full h-full flex items-center justify-center p-4"
                      onTouchStart={handleModalTouchStart}
                      onTouchMove={handleModalTouchMove}
@@ -483,7 +491,8 @@ export default function ProductDetail({ direction }: { direction: 'forward' | 'b
                           e.stopPropagation();
                           setShowImageModal(false);
                         }}
-                        className="absolute top-4 right-4 bg-white/20 backdrop-blur-md p-2 rounded-full text-white"
+                        aria-label="关闭图片预览"
+                        className="absolute top-4 right-4 bg-white/20 backdrop-blur-md p-2 rounded-full text-white active:scale-90 transition-transform"
                         style={{ top: 'max(env(safe-area-inset-top), 16px)' }}
                     >
                         <X size={24} />
