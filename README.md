@@ -6,7 +6,7 @@
 
 本项目只发布 Android App。项目中的 React/Vite 代码是 Android Capacitor WebView 的应用资源，不作为独立网页平台发布。
 
-当前版本：**1.3**
+当前版本：**1.3.1**
 
 ## 开发与构建
 
@@ -28,6 +28,41 @@ Debug APK 输出位置：
 
 ```text
 android/app/build/outputs/apk/debug/app-debug.apk
+```
+
+## 正式签名与发布
+
+正式版本必须始终使用同一个 Android keystore。本地签名信息放在被 Git 忽略的
+`android/keystore.properties` 中，签名文件应保存在项目目录之外并做好离线备份。
+
+构建下一个补丁版本并自动增加 `versionName`、`versionCode`：
+
+```bash
+npm run release:android
+```
+
+也可以指定递增类型：
+
+```bash
+npm run release:android -- patch
+npm run release:android -- minor
+npm run release:android -- major
+```
+
+生成的正式 APK 会统一命名为：
+
+```text
+release-artifacts/wahaha-release-版本号.apk
+```
+
+GitHub Actions 的 `Release signed Android APK` 工作流采用相同的顺序递增规则，
+自动构建签名 APK、创建版本提交和标签，并发布 GitHub Release。工作流需要配置：
+
+```text
+ANDROID_KEYSTORE_BASE64
+ANDROID_KEYSTORE_PASSWORD
+ANDROID_KEY_ALIAS
+ANDROID_KEY_PASSWORD
 ```
 
 ## 后端
