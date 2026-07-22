@@ -203,7 +203,7 @@ export default function Home({ direction }: { direction: 'forward' | 'backward' 
       transition={pageTransition}
     >
       <header
-        className="fixed top-0 left-0 right-0 bg-white/95 backdrop-blur-sm shadow-sm z-50 flex items-center justify-between px-4"
+        className="fixed top-0 left-0 right-0 bg-white shadow-sm z-50 flex items-center justify-between px-4 gpu-layer"
         style={{ paddingTop: 'max(env(safe-area-inset-top), 35px)', paddingBottom: '1rem' }}
       >
         <div className="w-8" />
@@ -222,11 +222,11 @@ export default function Home({ direction }: { direction: 'forward' | 'backward' 
           <AnimatePresence>
             {showMenu && (
               <motion.div
-                initial={{ opacity: 0, y: -6, scale: 0.96 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{ opacity: 0, y: -4, scale: 0.97 }}
-                transition={{ type: 'spring', stiffness: 420, damping: 30 }}
-                className="absolute top-full right-0 mt-2 bg-white rounded-2xl shadow-xl border border-gray-100 overflow-hidden min-w-[150px] z-50 origin-top-right"
+                initial={{ opacity: 0, y: -6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -4 }}
+                transition={{ duration: 0.16, ease: [0.22, 0.61, 0.36, 1] }}
+                className="absolute top-full right-0 mt-2 bg-white rounded-2xl shadow-xl border border-gray-100 overflow-hidden min-w-[150px] z-50 origin-top-right gpu-layer"
               >
                 <button
                   type="button"
@@ -271,11 +271,11 @@ export default function Home({ direction }: { direction: 'forward' | 'backward' 
             className="fixed inset-0 z-[70] flex items-center justify-center bg-black/35 px-6"
           >
             <motion.div
-              initial={{ opacity: 0, y: 12, scale: 0.96 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: 8, scale: 0.98 }}
-              transition={{ type: 'spring', stiffness: 380, damping: 28 }}
-              className="w-full max-w-sm rounded-3xl bg-white p-5 shadow-2xl"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 8 }}
+              transition={{ duration: 0.18, ease: [0.22, 0.61, 0.36, 1] }}
+              className="w-full max-w-sm rounded-3xl bg-white p-5 shadow-2xl gpu-layer"
             >
               <div className="mb-1 text-base font-semibold text-gray-900">
                 {updateProgress.stage === 'installing' ? '准备安装更新' : '正在下载更新'}
@@ -329,72 +329,47 @@ export default function Home({ direction }: { direction: 'forward' | 'backward' 
         )}
       </AnimatePresence>
 
-      <motion.div
-        layoutScroll
+      <div
         className="scroll-area bg-gray-50 absolute inset-0 overflow-y-auto"
         style={{ paddingTop: 'calc(max(env(safe-area-inset-top), 35px) + 60px)', paddingBottom: '120px' }}
       >
         <main className="relative p-4 grid grid-cols-2 md:grid-cols-4 gap-4">
-          <AnimatePresence initial={false} mode="popLayout">
-            {filteredProducts.map((product, index) => (
-              <motion.div
-                layout
-                key={product.id}
-                initial={{ opacity: 0, y: 10, scale: 0.98 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{ opacity: 0, y: -8, scale: 0.97 }}
-                transition={{
-                  layout: { type: 'spring', stiffness: 420, damping: 38 },
-                  opacity: { duration: 0.18 },
-                  default: { duration: 0.24, delay: Math.min(index * 0.025, 0.15) },
-                }}
+          {filteredProducts.map((product) => (
+            <div key={product.id} className="product-card">
+              <Link
+                to={`/product/${encodeURIComponent(String(product.id))}`}
+                className="block active:scale-[0.99] transition-transform duration-150"
               >
-                <Link
-                  to={`/product/${encodeURIComponent(String(product.id))}`}
-                  className="block"
-                >
-                  <motion.div
-                    className="bg-white rounded-xl shadow-sm overflow-hidden aspect-[3/4] relative transform-gpu"
-                    whileHover={{ y: -2 }}
-                    whileTap={{ scale: 0.97, y: 1 }}
-                    transition={{ type: 'spring', stiffness: 500, damping: 32 }}
-                  >
-                    <img
-                      src={product.cover_url}
-                      alt={product.brand || 'Product'}
-                      loading="lazy"
-                      decoding="async"
-                      className="w-full h-full object-cover pointer-events-none"
-                    />
-                    <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/70 via-black/25 to-transparent p-2.5 pt-10">
-                      <p className="text-white text-xs font-semibold">{product.brand}</p>
-                      {product.item_no && (
-                        <p className="text-white/90 text-[10px] font-medium">货号: {product.item_no}</p>
-                      )}
-                      <p className="text-white/80 text-[10px]">{product.thickness} • {getMaterialLabel(product.material)}</p>
-                    </div>
-                  </motion.div>
-                </Link>
-              </motion.div>
-            ))}
+                <div className="bg-white rounded-xl shadow-sm overflow-hidden aspect-[3/4] relative gpu-layer">
+                  <img
+                    src={product.cover_url}
+                    alt={product.brand || 'Product'}
+                    loading="lazy"
+                    decoding="async"
+                    className="w-full h-full object-cover pointer-events-none"
+                  />
+                  <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/70 via-black/25 to-transparent p-2.5 pt-10">
+                    <p className="text-white text-xs font-semibold">{product.brand}</p>
+                    {product.item_no && (
+                      <p className="text-white/90 text-[10px] font-medium">货号: {product.item_no}</p>
+                    )}
+                    <p className="text-white/80 text-[10px]">{product.thickness} • {getMaterialLabel(product.material)}</p>
+                  </div>
+                </div>
+              </Link>
+            </div>
+          ))}
 
-            {filteredProducts.length === 0 && (
-              <motion.div
-                key="empty-products"
-                initial={{ opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -6 }}
-                className="col-span-full text-center text-gray-400 py-10"
-              >
-                {products.length === 0 ? '暂无商品，点击 + 添加' : '没有符合筛选条件的商品'}
-              </motion.div>
-            )}
-          </AnimatePresence>
+          {filteredProducts.length === 0 && (
+            <div className="col-span-full text-center text-gray-400 py-10">
+              {products.length === 0 ? '暂无商品，点击 + 添加' : '没有符合筛选条件的商品'}
+            </div>
+          )}
         </main>
-      </motion.div>
+      </div>
 
       <div
-        className="fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur-sm shadow-[0_-4px_16px_rgba(0,0,0,0.06)] z-30 flex items-start justify-center pt-3"
+        className="fixed bottom-0 left-0 right-0 bg-white shadow-[0_-4px_16px_rgba(0,0,0,0.06)] z-30 flex items-start justify-center pt-3 gpu-layer"
         style={{ height: 'calc(5rem + env(safe-area-inset-bottom))', paddingBottom: 'env(safe-area-inset-bottom)' }}
       >
         <div className="absolute inset-0 z-0">
@@ -404,16 +379,11 @@ export default function Home({ direction }: { direction: 'forward' | 'backward' 
         <Link
           to="/add"
           aria-label="添加商品"
-          className="relative z-10 rounded-full"
+          className="relative z-10 rounded-full active:scale-95 transition-transform duration-150"
         >
-          <motion.span
-            className="w-14 h-14 rounded-full flex items-center justify-center bg-black text-white shadow-lg shadow-black/20"
-            whileHover={{ scale: 1.04, y: -1 }}
-            whileTap={{ scale: 0.9, y: 2 }}
-            transition={{ type: 'spring', stiffness: 520, damping: 28 }}
-          >
+          <span className="w-14 h-14 rounded-full flex items-center justify-center bg-black text-white shadow-lg shadow-black/20">
             <Plus size={32} strokeWidth={2} />
-          </motion.span>
+          </span>
         </Link>
       </div>
     </motion.div>

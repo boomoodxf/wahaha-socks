@@ -216,12 +216,12 @@ export default function ProductDetail({ direction }: { direction: 'forward' | 'b
       transition={pageTransition}
     >
       <header 
-        className="fixed top-0 left-0 right-0 bg-white/95 backdrop-blur-sm shadow-sm z-50 flex items-center justify-between px-4"
+        className="fixed top-0 left-0 right-0 bg-white/95  shadow-sm z-50 flex items-center justify-between px-4"
         style={{ paddingTop: 'max(env(safe-area-inset-top), 35px)', paddingBottom: '1rem' }}
       >
         <button 
           onClick={() => navigate(-1)} 
-          className="w-8 h-8 flex items-center justify-center rounded-full hover:bg-gray-100 active:scale-90 transition-[background-color,transform]"
+          className="w-8 h-8 flex items-center justify-center rounded-full hover:bg-gray-100 active:scale-95 transition-[background-color,transform]"
         >
           <ArrowLeft size={24} />
         </button>
@@ -231,13 +231,13 @@ export default function ProductDetail({ direction }: { direction: 'forward' | 'b
         <div className="flex items-center gap-1">
             <button 
               onClick={() => navigate(`/edit/${product.id}`)}
-              className="w-8 h-8 flex items-center justify-center rounded-full hover:bg-gray-100 active:scale-90 transition-[background-color,transform]"
+              className="w-8 h-8 flex items-center justify-center rounded-full hover:bg-gray-100 active:scale-95 transition-[background-color,transform]"
             >
               <Pencil size={20} />
             </button>
             <button 
               onClick={handleDelete}
-              className="w-8 h-8 flex items-center justify-center rounded-full hover:bg-gray-100 active:scale-90 text-red-500 transition-[background-color,transform]"
+              className="w-8 h-8 flex items-center justify-center rounded-full hover:bg-gray-100 active:scale-95 text-red-500 transition-[background-color,transform]"
             >
               <Trash2 size={20} />
             </button>
@@ -256,7 +256,7 @@ export default function ProductDetail({ direction }: { direction: 'forward' | 'b
           onTouchEnd={handleTouchEnd}
         >
           {images.length > 0 ? (
-            <AnimatePresence initial={false} custom={slideDirection} mode="popLayout">
+            <AnimatePresence initial={false} custom={slideDirection} mode="sync">
               <motion.img
                 key={images[safeImageIndex]}
                 src={images[safeImageIndex]}
@@ -278,10 +278,8 @@ export default function ProductDetail({ direction }: { direction: 'forward' | 'b
                 animate="center"
                 exit="exit"
                 transition={{
-                  type: 'spring',
-                  stiffness: 360,
-                  damping: 36,
-                  mass: 0.85,
+                  duration: 0.22,
+                  ease: [0.22, 0.61, 0.36, 1],
                 }}
                 drag={hasMultipleImages ? 'x' : false}
                 onTap={() => setShowImageModal(true)}
@@ -305,7 +303,7 @@ export default function ProductDetail({ direction }: { direction: 'forward' | 'b
 
           {/* Image Indicators */}
           {hasMultipleImages && (
-            <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex items-center gap-1 z-10 bg-black/30 backdrop-blur-sm px-3 py-1.5 rounded-full">
+            <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex items-center gap-1 z-10 bg-black/30  px-3 py-1.5 rounded-full">
               {images.map((_, index) => (
                 <div
                   key={index}
@@ -389,7 +387,7 @@ export default function ProductDetail({ direction }: { direction: 'forward' | 'b
         {product.link && (
              <button 
                 onClick={() => setShowLinkModal(true)}
-                className="flex items-center justify-center gap-2 w-full bg-gray-900 text-white py-4 rounded-xl font-semibold active:scale-[0.98] transition-transform"
+                className="flex items-center justify-center gap-2 w-full bg-gray-900 text-white py-4 rounded-xl font-semibold active:scale-[0.99] transition-transform"
              >
                 <ExternalLink size={18} />
                 查看完整链接
@@ -407,18 +405,18 @@ export default function ProductDetail({ direction }: { direction: 'forward' | 'b
                     animate={{ opacity: 1 }}
                     exit={{ opacity: 0 }}
                     onClick={() => setShowLinkModal(false)}
-                    className="absolute inset-0 bg-black/60 backdrop-blur-sm"
+                    className="absolute inset-0 bg-black/60 "
                 />
                 <motion.div
                     initial={{ y: 48, opacity: 0, scale: 0.98 }}
                     animate={{ y: 0, opacity: 1, scale: 1 }}
                     exit={{ y: 32, opacity: 0, scale: 0.98 }}
-                    transition={{ type: 'spring', damping: 30, stiffness: 380 }}
+                    transition={{ duration: 0.2, ease: [0.22, 0.61, 0.36, 1] }}
                     className="relative bg-white w-full max-w-md rounded-t-3xl sm:rounded-2xl p-6 space-y-6 m-0 sm:m-4 shadow-2xl"
                 >
                     <div className="flex justify-between items-center">
                         <h3 className="text-xl font-bold">商品链接</h3>
-                        <button type="button" aria-label="关闭商品链接" onClick={() => setShowLinkModal(false)} className="p-2 bg-gray-100 rounded-full active:scale-90 transition-transform">
+                        <button type="button" aria-label="关闭商品链接" onClick={() => setShowLinkModal(false)} className="p-2 bg-gray-100 rounded-full active:scale-95 transition-transform">
                             <X size={20} />
                         </button>
                     </div>
@@ -429,7 +427,7 @@ export default function ProductDetail({ direction }: { direction: 'forward' | 'b
 
                     <button
                         onClick={() => copyToClipboard(product.link!, 'link')}
-                        className="w-full flex items-center justify-center gap-2 bg-black text-white py-4 rounded-xl font-bold text-lg shadow-lg active:scale-[0.98] transition-transform"
+                        className="w-full flex items-center justify-center gap-2 bg-black text-white py-4 rounded-xl font-bold text-lg shadow-lg active:scale-[0.99] transition-transform"
                     >
                         {isCopiedLink ? <Check size={20} /> : <Copy size={20} />}
                         {isCopiedLink ? '已复制' : '一键复制链接'}
@@ -458,7 +456,7 @@ export default function ProductDetail({ direction }: { direction: 'forward' | 'b
                       y: modalDragY
                     }}
                     exit={{ scale: 0.96, opacity: 0 }}
-                    transition={{ type: 'spring', damping: 30, stiffness: 360 }}
+                    transition={{ duration: 0.2, ease: [0.22, 0.61, 0.36, 1] }}
                      className="relative w-full h-full flex items-center justify-center p-4"
                      onTouchStart={handleModalTouchStart}
                      onTouchMove={handleModalTouchMove}
@@ -473,7 +471,7 @@ export default function ProductDetail({ direction }: { direction: 'forward' | 'b
                           x: zoomX,
                           y: zoomY,
                         }}
-                        transition={{ type: 'spring', stiffness: 260, damping: 30 }}
+                        transition={{ duration: 0.2, ease: [0.22, 0.61, 0.36, 1] }}
                         drag={zoomScale > 1 ? true : false}
                         dragMomentum={false}
                         onDoubleClick={() => {
@@ -492,7 +490,7 @@ export default function ProductDetail({ direction }: { direction: 'forward' | 'b
                           setShowImageModal(false);
                         }}
                         aria-label="关闭图片预览"
-                        className="absolute top-4 right-4 bg-white/20 backdrop-blur-md p-2 rounded-full text-white active:scale-90 transition-transform"
+                        className="absolute top-4 right-4 bg-white/20  p-2 rounded-full text-white active:scale-95 transition-transform"
                         style={{ top: 'max(env(safe-area-inset-top), 16px)' }}
                     >
                         <X size={24} />

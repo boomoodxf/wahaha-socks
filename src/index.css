@@ -62,9 +62,26 @@ a:focus-visible,
   min-height: 0;
   overflow: hidden;
   backface-visibility: hidden;
-  transform: translateZ(0);
+  transform: translate3d(0, 0, 0);
   transform-origin: center center;
-  will-change: transform, opacity;
+  will-change: transform;
+  contain: layout paint style;
+}
+
+.gpu-layer {
+  transform: translate3d(0, 0, 0);
+  backface-visibility: hidden;
+}
+
+.product-card {
+  contain: layout paint style;
+  content-visibility: auto;
+  contain-intrinsic-size: 280px 360px;
+}
+
+.product-card img {
+  transform: translate3d(0, 0, 0);
+  backface-visibility: hidden;
 }
 
 .product-hero {
@@ -91,4 +108,11 @@ a:focus-visible,
     scroll-behavior: auto !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+/* Prefer cheaper overlays on Android WebView. */
+.backdrop-blur-sm,
+.backdrop-blur-md {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
 }

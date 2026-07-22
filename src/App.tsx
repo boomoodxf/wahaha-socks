@@ -59,7 +59,10 @@ function AnimatedRoutes() {
 
 function App() {
   return (
-    <MotionConfig reducedMotion="user">
+    <MotionConfig
+      reducedMotion="user"
+      transition={{ type: 'tween', duration: 0.22, ease: [0.22, 0.61, 0.36, 1] }}
+    >
       <HashRouter>
         <AnimatedRoutes />
       </HashRouter>

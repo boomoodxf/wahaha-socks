@@ -65,14 +65,14 @@ export function FilterDrawer({ onApply }: FilterDrawerProps) {
   };
 
   const optionClassName = (selected: boolean) => cn(
-    'px-4 py-2 rounded-full border text-sm transition-[color,background-color,border-color,transform,box-shadow] duration-200 active:scale-95',
+    'px-4 py-2 rounded-full border text-sm transition-[color,background-color,border-color,transform] duration-150 active:scale-[0.98]',
     selected
       ? 'bg-black text-white border-black shadow-sm'
       : 'bg-white text-gray-700 border-gray-200 hover:border-gray-400',
   );
 
   return (
-    <Drawer.Root shouldScaleBackground open={open} onOpenChange={setOpen}>
+    <Drawer.Root shouldScaleBackground={false} open={open} onOpenChange={setOpen}>
       <Drawer.Trigger asChild>
         <button
           type="button"
@@ -82,7 +82,7 @@ export function FilterDrawer({ onApply }: FilterDrawerProps) {
           onTouchMove={handleTriggerTouchMove}
           onTouchEnd={handleTriggerTouchEnd}
         >
-          <span className="absolute right-6 text-gray-400 flex items-center gap-1 transition-transform duration-200 group-active:scale-90">
+          <span className="absolute right-6 text-gray-400 flex items-center gap-1 transition-transform duration-150 group-active:scale-95">
             <SlidersHorizontal size={20} />
             {selectedCount > 0 && (
               <span className="min-w-5 h-5 px-1 rounded-full bg-black text-white text-[11px] font-semibold flex items-center justify-center">
@@ -94,7 +94,7 @@ export function FilterDrawer({ onApply }: FilterDrawerProps) {
       </Drawer.Trigger>
 
       <Drawer.Portal>
-        <Drawer.Overlay className="fixed inset-0 z-40 bg-black/0 data-[state=open]:bg-black/40 transition-colors duration-300" />
+        <Drawer.Overlay className="fixed inset-0 z-40 bg-black/0 data-[state=open]:bg-black/35 transition-colors duration-200" />
         <Drawer.Content
           className="fixed bottom-0 left-0 right-0 z-50 flex h-[85dvh] flex-col rounded-t-3xl bg-white shadow-[0_-18px_50px_rgba(0,0,0,0.16)] outline-none"
           style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}

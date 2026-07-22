@@ -246,10 +246,10 @@ export default function AddProduct({ direction }: { direction: 'forward' | 'back
       transition={pageTransition}
     >
       <header
-        className="fixed top-0 left-0 right-0 bg-white/95 backdrop-blur-sm border-b shadow-sm z-50 flex items-center px-4"
+        className="fixed top-0 left-0 right-0 bg-white/95  border-b shadow-sm z-50 flex items-center px-4"
         style={{ paddingTop: 'max(env(safe-area-inset-top), 35px)', paddingBottom: '1rem' }}
       >
-          <button type="button" aria-label="返回" onClick={() => navigate(-1)} className="w-8 h-8 flex items-center justify-center rounded-full hover:bg-gray-100 active:scale-90 transition-[background-color,transform]">
+          <button type="button" aria-label="返回" onClick={() => navigate(-1)} className="w-8 h-8 flex items-center justify-center rounded-full hover:bg-gray-100 active:scale-95 transition-[background-color,transform]">
             <ArrowLeft />
           </button>
           <h1 className="flex-1 text-lg font-bold text-center pr-8">{routeId ? '编辑商品' : '添加新商品'}</h1>
@@ -529,7 +529,7 @@ export default function AddProduct({ direction }: { direction: 'forward' | 'back
               type="submit"
               disabled={isSubmitting}
               whileTap={isSubmitting ? undefined : { scale: 0.98 }}
-              transition={{ type: 'spring', stiffness: 500, damping: 30 }}
+              transition={{ duration: 0.16, ease: [0.22, 0.61, 0.36, 1] }}
               className="w-full bg-black text-white py-4 rounded-xl font-bold text-lg shadow-lg disabled:opacity-50 flex items-center justify-center gap-2"
             >
               {isSubmitting && <LoaderCircle size={20} className="animate-spin" />}
