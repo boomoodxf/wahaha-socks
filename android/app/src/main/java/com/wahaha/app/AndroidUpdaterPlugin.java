@@ -20,6 +20,7 @@ import java.net.URL;
 
 @CapacitorPlugin(name = "AndroidUpdater")
 public class AndroidUpdaterPlugin extends Plugin {
+    private static final long PROGRESS_EMIT_INTERVAL_MS = 200L;
 
     @PluginMethod
     public void installApk(PluginCall call) {
@@ -39,25 +40,51 @@ public class AndroidUpdaterPlugin extends Plugin {
             try {
                 URL url = new URL(apkUrl);
                 connection = (HttpURLConnection) url.openConnection();
+                connection.setInstanceFollowRedirects(true);
                 connection.setConnectTimeout(15000);
                 connection.setReadTimeout(30000);
                 connection.connect();
 
-                if (connection.getResponseCode() < 200 || connection.getResponseCode() >= 300) {
-                    call.reject("下载 APK 失败: " + connection.getResponseCode());
+                int responseCode = connection.getResponseCode();
+                if (responseCode < 200 || responseCode >= 300) {
+                    call.reject("下载 APK 失败: " + responseCode);
                     return;
                 }
 
+                long totalBytes = connection.getContentLengthLong();
                 File apkFile = new File(getContext().getCacheDir(), fileName);
                 inputStream = connection.getInputStream();
                 outputStream = new FileOutputStream(apkFile, false);
 
                 byte[] buffer = new byte[8192];
                 int length;
+                long downloadedBytes = 0L;
+                long lastEmitAt = 0L;
+                int lastPercent = -1;
+
+                notifyDownloadProgress(0L, totalBytes, 0, "downloading");
+
                 while ((length = inputStream.read(buffer)) != -1) {
                     outputStream.write(buffer, 0, length);
+                    downloadedBytes += length;
+
+                    int percent = totalBytes > 0
+                        ? (int) Math.min(100, (downloadedBytes * 100L) / totalBytes)
+                        : -1;
+                    long now = System.currentTimeMillis();
+                    boolean shouldEmit = percent != lastPercent
+                        || now - lastEmitAt >= PROGRESS_EMIT_INTERVAL_MS
+                        || (totalBytes > 0 && downloadedBytes >= totalBytes);
+
+                    if (shouldEmit) {
+                        notifyDownloadProgress(downloadedBytes, totalBytes, percent, "downloading");
+                        lastEmitAt = now;
+                        lastPercent = percent;
+                    }
                 }
+
                 outputStream.flush();
+                notifyDownloadProgress(downloadedBytes, totalBytes > 0 ? totalBytes : downloadedBytes, 100, "installing");
 
                 Uri apkUri = FileProvider.getUriForFile(
                     getContext(),
@@ -79,6 +106,8 @@ public class AndroidUpdaterPlugin extends Plugin {
 
                 JSObject result = new JSObject();
                 result.put("fileName", fileName);
+                result.put("downloadedBytes", downloadedBytes);
+                result.put("totalBytes", totalBytes > 0 ? totalBytes : downloadedBytes);
                 call.resolve(result);
             } catch (Exception exception) {
                 call.reject("安装更新失败", exception);
@@ -96,5 +125,15 @@ public class AndroidUpdaterPlugin extends Plugin {
                 }
             }
         });
+    }
+
+    private void notifyDownloadProgress(long downloadedBytes, long totalBytes, int percent, String stage) {
+        JSObject progress = new JSObject();
+        progress.put("downloadedBytes", downloadedBytes);
+        progress.put("totalBytes", totalBytes);
+        progress.put("percent", percent);
+        progress.put("stage", stage);
+        progress.put("indeterminate", totalBytes <= 0 && percent < 0);
+        notifyListeners("downloadProgress", progress);
     }
 }

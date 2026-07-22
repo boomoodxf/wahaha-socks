@@ -1,9 +1,10 @@
 import { App } from '@capacitor/app';
-import { registerPlugin } from '@capacitor/core';
+import { PluginListenerHandle, registerPlugin } from '@capacitor/core';
 
 type ReleaseAsset = {
   name: string;
   browser_download_url: string;
+  size?: number;
 };
 
 type GitHubRelease = {
@@ -13,17 +14,30 @@ type GitHubRelease = {
   assets: ReleaseAsset[];
 };
 
-type AppUpdateInfo = {
+export type AppUpdateInfo = {
   currentVersion: string;
   latestVersion: string;
   assetName: string;
   assetUrl: string;
+  assetSize: number;
   releaseNotes: string;
   hasUpdate: boolean;
 };
 
+export type AppUpdateProgress = {
+  downloadedBytes: number;
+  totalBytes: number;
+  percent: number;
+  stage: 'downloading' | 'installing' | string;
+  indeterminate?: boolean;
+};
+
 type AndroidUpdaterPlugin = {
   installApk(options: { apkUrl: string; fileName: string }): Promise<void>;
+  addListener(
+    eventName: 'downloadProgress',
+    listenerFunc: (progress: AppUpdateProgress) => void,
+  ): Promise<PluginListenerHandle>;
 };
 
 const AndroidUpdater = registerPlugin<AndroidUpdaterPlugin>('AndroidUpdater');
@@ -72,11 +86,26 @@ export const checkForAppUpdate = async (): Promise<AppUpdateInfo> => {
     latestVersion,
     assetName: asset.name,
     assetUrl: asset.browser_download_url,
+    assetSize: asset.size || 0,
     releaseNotes: release.body || '',
     hasUpdate: compareVersions(latestVersion, currentVersion) > 0,
   };
 };
 
-export const installLatestApk = async (apkUrl: string, fileName: string) => {
-  await AndroidUpdater.installApk({ apkUrl, fileName });
+export const installLatestApk = async (
+  apkUrl: string,
+  fileName: string,
+  onProgress?: (progress: AppUpdateProgress) => void,
+) => {
+  let listener: PluginListenerHandle | undefined;
+
+  try {
+    if (onProgress) {
+      listener = await AndroidUpdater.addListener('downloadProgress', onProgress);
+    }
+
+    await AndroidUpdater.installApk({ apkUrl, fileName });
+  } finally {
+    await listener?.remove();
+  }
 };

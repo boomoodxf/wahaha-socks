@@ -10,7 +10,7 @@ import { Share } from '@capacitor/share';
 import { App as CapacitorApp } from '@capacitor/app';
 import { FilePicker } from '@capawesome/capacitor-file-picker';
 import { pageTransition, pageVariants } from '@/lib/pageTransition';
-import { checkForAppUpdate, installLatestApk } from '@/lib/appUpdate';
+import { checkForAppUpdate, installLatestApk, type AppUpdateProgress } from '@/lib/appUpdate';
 import { decodeBase64ToUtf8, encodeUtf8ToBase64, repairBackupValue } from '@/lib/backupCodec';
 
 export default function Home({ direction }: { direction: 'forward' | 'backward' }) {
@@ -23,6 +23,8 @@ export default function Home({ direction }: { direction: 'forward' | 'backward' 
   });
   const [showMenu, setShowMenu] = useState(false);
   const [isCheckingUpdate, setIsCheckingUpdate] = useState(false);
+  const [updateProgress, setUpdateProgress] = useState<AppUpdateProgress | null>(null);
+  const [updateTargetVersion, setUpdateTargetVersion] = useState<string | null>(null);
   const [appVersion, setAppVersion] = useState('1.3');
 
   useEffect(() => {
@@ -123,10 +125,20 @@ export default function Home({ direction }: { direction: 'forward' | 'backward' 
     }
   };
 
+  const formatBytes = (bytes: number) => {
+    if (!bytes || bytes <= 0) return '0 B';
+    const units = ['B', 'KB', 'MB', 'GB'];
+    const index = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), units.length - 1);
+    const value = bytes / 1024 ** index;
+    return `${value >= 10 || index === 0 ? value.toFixed(0) : value.toFixed(1)} ${units[index]}`;
+  };
+
   const handleUpdate = async () => {
-    if (isCheckingUpdate) return;
+    if (isCheckingUpdate || updateProgress) return;
 
     setIsCheckingUpdate(true);
+    setUpdateProgress(null);
+    setUpdateTargetVersion(null);
     try {
       const updateInfo = await checkForAppUpdate();
 
@@ -145,10 +157,34 @@ export default function Home({ direction }: { direction: 'forward' | 'backward' 
         return;
       }
 
-      await installLatestApk(updateInfo.assetUrl, updateInfo.assetName);
-      alert('已开始下载更新，请按系统提示继续安装');
+      setShowMenu(false);
+      setUpdateTargetVersion(updateInfo.latestVersion);
+      setUpdateProgress({
+        downloadedBytes: 0,
+        totalBytes: updateInfo.assetSize || 0,
+        percent: updateInfo.assetSize ? 0 : -1,
+        stage: 'downloading',
+        indeterminate: !updateInfo.assetSize,
+      });
+
+      await installLatestApk(updateInfo.assetUrl, updateInfo.assetName, (progress) => {
+        setUpdateProgress({
+          ...progress,
+          totalBytes: progress.totalBytes > 0 ? progress.totalBytes : updateInfo.assetSize || 0,
+        });
+      });
+
+      setUpdateProgress((current) => ({
+        downloadedBytes: current?.downloadedBytes || updateInfo.assetSize || 0,
+        totalBytes: current?.totalBytes || updateInfo.assetSize || 0,
+        percent: 100,
+        stage: 'installing',
+        indeterminate: false,
+      }));
     } catch (error) {
       console.error('Update failed:', error);
+      setUpdateProgress(null);
+      setUpdateTargetVersion(null);
       alert(`检查更新失败: ${error}`);
     } finally {
       setIsCheckingUpdate(false);
@@ -211,11 +247,11 @@ export default function Home({ direction }: { direction: 'forward' | 'backward' 
                 <button
                   type="button"
                   onClick={handleUpdate}
-                  disabled={isCheckingUpdate}
+                  disabled={isCheckingUpdate || !!updateProgress}
                   className="w-full flex items-center gap-3 px-4 py-3 hover:bg-gray-50 active:bg-gray-100 transition-colors text-sm font-medium text-left disabled:opacity-60"
                 >
-                  <RefreshCw size={18} className={isCheckingUpdate ? 'animate-spin' : ''} />
-                  {isCheckingUpdate ? '检查中...' : '更新应用'}
+                  <RefreshCw size={18} className={isCheckingUpdate || updateProgress ? 'animate-spin' : ''} />
+                  {updateProgress ? '下载中...' : isCheckingUpdate ? '检查中...' : '更新应用'}
                 </button>
                 <div className="border-t border-gray-100 px-4 py-2.5 text-center text-xs text-gray-400">
                   版本 v{appVersion}
@@ -225,6 +261,58 @@ export default function Home({ direction }: { direction: 'forward' | 'backward' 
           </AnimatePresence>
         </div>
       </header>
+
+      <AnimatePresence>
+        {updateProgress && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-[70] flex items-center justify-center bg-black/35 px-6"
+          >
+            <motion.div
+              initial={{ opacity: 0, y: 12, scale: 0.96 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 8, scale: 0.98 }}
+              transition={{ type: 'spring', stiffness: 380, damping: 28 }}
+              className="w-full max-w-sm rounded-3xl bg-white p-5 shadow-2xl"
+            >
+              <div className="mb-1 text-base font-semibold text-gray-900">
+                {updateProgress.stage === 'installing' ? '准备安装更新' : '正在下载更新'}
+              </div>
+              <div className="mb-4 text-sm text-gray-500">
+                {updateTargetVersion ? `新版本 v${updateTargetVersion}` : '正在获取安装包'}
+              </div>
+
+              <div className="mb-2 h-2.5 overflow-hidden rounded-full bg-gray-100">
+                {updateProgress.indeterminate || updateProgress.percent < 0 ? (
+                  <div className="h-full w-1/3 animate-pulse rounded-full bg-blue-500" />
+                ) : (
+                  <div
+                    className="h-full rounded-full bg-blue-500 transition-[width] duration-200 ease-out"
+                    style={{ width: `${Math.max(0, Math.min(100, updateProgress.percent))}%` }}
+                  />
+                )}
+              </div>
+
+              <div className="flex items-center justify-between text-xs text-gray-500">
+                <span>
+                  {updateProgress.stage === 'installing'
+                    ? '下载完成，正在打开安装器'
+                    : updateProgress.indeterminate || updateProgress.percent < 0
+                      ? '正在下载安装包...'
+                      : `已下载 ${Math.max(0, Math.min(100, updateProgress.percent))}%`}
+                </span>
+                <span>
+                  {updateProgress.totalBytes > 0
+                    ? `${formatBytes(updateProgress.downloadedBytes)} / ${formatBytes(updateProgress.totalBytes)}`
+                    : formatBytes(updateProgress.downloadedBytes)}
+                </span>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       <AnimatePresence>
         {showMenu && (
