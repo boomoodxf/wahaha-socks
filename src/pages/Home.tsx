@@ -5,12 +5,13 @@ import { FilterDrawer } from '@/features/home/FilterDrawer';
 import { FilterState, MATERIAL_OPTIONS } from '@/types';
 import { useEffect, useState, useMemo } from 'react';
 import { useProductStore } from '@/store/useProductStore';
-import { Filesystem, Directory, Encoding } from '@capacitor/filesystem';
+import { Filesystem, Directory } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
 import { App as CapacitorApp } from '@capacitor/app';
 import { FilePicker } from '@capawesome/capacitor-file-picker';
 import { pageTransition, pageVariants } from '@/lib/pageTransition';
 import { checkForAppUpdate, installLatestApk } from '@/lib/appUpdate';
+import { decodeBase64ToUtf8, encodeUtf8ToBase64, repairBackupValue } from '@/lib/backupCodec';
 
 export default function Home({ direction }: { direction: 'forward' | 'backward' }) {
   const products = useProductStore((state) => state.products);
@@ -50,15 +51,14 @@ export default function Home({ direction }: { direction: 'forward' | 'backward' 
 
   // Android backup export
   const handleExport = async () => {
-    const data = JSON.stringify(products);
+    const data = JSON.stringify(repairBackupValue(products), null, 2);
     const fileName = `wahaha_backup_${new Date().toISOString().split('T')[0]}.json`;
 
     try {
       await Filesystem.writeFile({
         path: fileName,
-        data,
+        data: encodeUtf8ToBase64(data),
         directory: Directory.Cache,
-        encoding: Encoding.UTF8,
       });
 
       const fileResult = await Filesystem.getUri({
@@ -77,9 +77,8 @@ export default function Home({ direction }: { direction: 'forward' | 'backward' 
       try {
         await Filesystem.writeFile({
           path: fileName,
-          data,
+          data: encodeUtf8ToBase64(data),
           directory: Directory.Documents,
-          encoding: Encoding.UTF8,
         });
         alert('已保存到文档目录，请在文件管理器中查看');
       } catch (saveError) {
@@ -102,8 +101,11 @@ export default function Home({ direction }: { direction: 'forward' | 'backward' 
       const file = result.files?.[0];
       if (!file?.data) return;
 
-      const jsonContent = atob(file.data);
-      const json = JSON.parse(jsonContent);
+      // FilePicker returns base64 bytes. Decode as UTF-8 instead of using atob()
+      // directly, otherwise Chinese text becomes mojibake like "æ°¸æ˜¥".
+      const jsonContent = decodeBase64ToUtf8(file.data);
+      const parsed = JSON.parse(jsonContent);
+      const json = repairBackupValue(parsed);
       if (!Array.isArray(json)) {
         alert('文件格式错误：必须是商品数组');
         return;
