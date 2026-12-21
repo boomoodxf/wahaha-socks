@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, Camera, ImagePlus, X, ClipboardPaste, LoaderCircle } from 'lucide-react';
+import { ArrowLeft, Camera, ImagePlus, X, ClipboardPaste, LoaderCircle, Minus, Plus } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
@@ -11,7 +11,7 @@ import { Camera as CapacitorCamera, CameraResultType, CameraSource } from '@capa
 import { Clipboard } from '@capacitor/clipboard';
 import { FilePicker } from '@capawesome/capacitor-file-picker';
 import { pageTransition, pageVariants } from '@/lib/pageTransition';
-import { cn } from '@/lib/utils';
+import { cn, MAX_STOCK, normalizeStock } from '@/lib/utils';
 import { toast } from '@/lib/toast';
 import { requestHomeScrollReset } from '@/lib/homeScroll';
 
@@ -28,6 +28,10 @@ const productSchema = z.object({
   thickness_custom: z.string().optional(),
   material_select: z.string().min(1, '请选择材质'),
   material_custom: z.string().optional(),
+  stock: z
+    .string()
+    .trim()
+    .regex(/^\d{1,6}$/, '请输入 0–999999 的整数'),
   link: z.string().optional(),
   comment: z.string().optional(),
 });
@@ -82,6 +86,7 @@ export default function AddProduct({ direction }: { direction: 'forward' | 'back
       thickness_custom: '',
       material_select: '',
       material_custom: '',
+      stock: '0',
       link: '',
       comment: '',
     },
@@ -104,6 +109,7 @@ export default function AddProduct({ direction }: { direction: 'forward' | 'back
           thickness_custom: isCustomThickness ? productToEdit.thickness || '' : '',
           material_select: isCustomMaterial ? 'Other' : productToEdit.material || '',
           material_custom: isCustomMaterial ? productToEdit.material : '',
+          stock: String(normalizeStock(productToEdit.stock)),
           link: productToEdit.link || '',
           comment: productToEdit.comment || '',
         });
@@ -123,6 +129,13 @@ export default function AddProduct({ direction }: { direction: 'forward' | 'back
   const selectedThickness = watch('thickness_select');
   const selectedMaterial = watch('material_select');
   const selectedCrotch = watch('crotch_type_select');
+  const stockValue = watch('stock');
+  const stockCount = normalizeStock(stockValue);
+
+  const stepStock = (delta: number) => {
+    const next = Math.min(MAX_STOCK, Math.max(0, stockCount + delta));
+    setValue('stock', String(next), { shouldDirty: true, shouldValidate: true });
+  };
 
   const generateProductId = () => {
     if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -269,6 +282,7 @@ export default function AddProduct({ direction }: { direction: 'forward' | 'back
         material: data.material_select === 'Other' ? data.material_custom?.trim() || 'Other' : data.material_select,
         cover_url: coverImage,
         cover_url_2: secondImage,
+        stock: normalizeStock(data.stock),
         link: data.link?.trim() || null,
         comment: data.comment?.trim() || null,
       };
@@ -431,6 +445,52 @@ export default function AddProduct({ direction }: { direction: 'forward' | 'back
                   autoComplete="off"
                   className={inputClass}
                 />
+              </div>
+              <div>
+                <label htmlFor="stock" className={labelClass}>
+                  库存
+                </label>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    aria-label="减少库存"
+                    onClick={() => stepStock(-1)}
+                    disabled={stockCount <= 0}
+                    className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-zinc-100 text-zinc-700 transition-[transform,background-color] duration-150 active:scale-95 active:bg-zinc-200 disabled:opacity-35 disabled:active:scale-100"
+                  >
+                    <Minus size={18} strokeWidth={2.4} />
+                  </button>
+                  <input
+                    id="stock"
+                    {...register('stock')}
+                    type="text"
+                    inputMode="numeric"
+                    pattern="[0-9]*"
+                    maxLength={6}
+                    autoComplete="off"
+                    placeholder="0"
+                    onFocus={(event) => event.currentTarget.select()}
+                    className={cn(
+                      inputClass,
+                      'min-w-0 flex-1 text-center text-[17px] font-semibold tabular-nums',
+                      errors.stock && 'border-red-400 bg-red-50/50 focus:border-red-500 focus:ring-red-500/10',
+                    )}
+                  />
+                  <button
+                    type="button"
+                    aria-label="增加库存"
+                    onClick={() => stepStock(1)}
+                    disabled={stockCount >= MAX_STOCK}
+                    className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-zinc-900 text-white transition-[transform,background-color] duration-150 active:scale-95 active:bg-zinc-700 disabled:opacity-35 disabled:active:scale-100"
+                  >
+                    <Plus size={18} strokeWidth={2.4} />
+                  </button>
+                </div>
+                {errors.stock ? (
+                  <p className="mt-1.5 px-1 text-xs text-red-500">{errors.stock.message}</p>
+                ) : (
+                  <p className="mt-1.5 px-1 text-xs text-zinc-400">可手动输入数量，或点两侧按钮增减</p>
+                )}
               </div>
             </div>
           </section>

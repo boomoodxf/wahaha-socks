@@ -22,7 +22,8 @@ const INITIAL_MOCK_PRODUCTS: Product[] = [
     cover_url: 'https://placehold.co/400x600/e2e8f0/1e293b?text=商品1',
     cover_url_2: null,
     link: '',
-    comment: '穿着非常舒适，耐穿。'
+    comment: '穿着非常舒适，耐穿。',
+    stock: 12
   },
   {
     id: '2',
@@ -35,7 +36,8 @@ const INITIAL_MOCK_PRODUCTS: Product[] = [
     cover_url: 'https://placehold.co/400x600/e2e8f0/1e293b?text=商品2',
     cover_url_2: null,
     link: '',
-    comment: ''
+    comment: '',
+    stock: 0
   },
   {
     id: '3',
@@ -48,7 +50,8 @@ const INITIAL_MOCK_PRODUCTS: Product[] = [
     cover_url: 'https://placehold.co/400x600/e2e8f0/1e293b?text=商品3',
     cover_url_2: null,
     link: '',
-    comment: '光泽感很好。'
+    comment: '光泽感很好。',
+    stock: 5
   }
 ];
 

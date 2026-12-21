@@ -9,6 +9,7 @@ import { ImageViewer } from '@/components/ImageViewer';
 import { confirmAction } from '@/lib/confirm';
 import { toast } from '@/lib/toast';
 import { getCrotchLabel, getMaterialLabel } from '@/lib/filters';
+import { normalizeStock } from '@/lib/utils';
 
 const formatDate = (value: string) => {
   const date = new Date(value);
@@ -129,10 +130,12 @@ export default function ProductDetail({ direction }: { direction: 'forward' | 'b
     setCurrentImageIndex((prev) => (prev - 1 + images.length) % images.length);
   };
 
+  const stock = normalizeStock(product.stock);
   const specs = [
-    { label: '厚度', value: product.thickness || '—' },
-    { label: '材质', value: materialLabel },
-    { label: '裆型', value: crotchLabel },
+    { label: '厚度', value: product.thickness || '—', alert: false },
+    { label: '材质', value: materialLabel, alert: false },
+    { label: '裆型', value: crotchLabel, alert: false },
+    { label: '库存', value: String(stock), alert: stock === 0 },
   ];
 
   return (
@@ -283,14 +286,22 @@ export default function ProductDetail({ direction }: { direction: 'forward' | 'b
           </div>
 
           {/* Specs */}
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-2 gap-2">
             {specs.map((spec) => (
               <div
                 key={spec.label}
                 className="min-w-0 rounded-2xl bg-white px-3 py-3 shadow-[0_1px_2px_rgba(0,0,0,0.03)] ring-1 ring-zinc-100"
               >
                 <p className="text-[11px] font-medium text-zinc-400">{spec.label}</p>
-                <p className="mt-0.5 truncate text-[15px] font-semibold text-zinc-900">{spec.value}</p>
+                <p
+                  className={
+                    spec.alert
+                      ? 'mt-0.5 truncate text-[15px] font-semibold tabular-nums text-red-500'
+                      : 'mt-0.5 truncate text-[15px] font-semibold tabular-nums text-zinc-900'
+                  }
+                >
+                  {spec.value}
+                </p>
               </div>
             ))}
           </div>

@@ -17,7 +17,7 @@ import {
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { FilterDrawer } from '@/features/home/FilterDrawer';
-import { FilterState } from '@/types';
+import { FilterState, Product } from '@/types';
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useProductStore } from '@/store/useProductStore';
 import { Filesystem, Directory } from '@capacitor/filesystem';
@@ -30,7 +30,7 @@ import { decodeBase64ToUtf8, encodeUtf8ToBase64, repairBackupValue } from '@/lib
 import { BottomSheet } from '@/components/BottomSheet';
 import { confirmAction } from '@/lib/confirm';
 import { toast } from '@/lib/toast';
-import { cn } from '@/lib/utils';
+import { cn, normalizeStock } from '@/lib/utils';
 import { useHideCardImages } from '@/hooks/useHideCardImages';
 import { consumeHomeScrollReset } from '@/lib/homeScroll';
 import {
@@ -82,6 +82,27 @@ function SheetRow({
       </span>
       <ChevronRight size={18} className="shrink-0 text-zinc-300" />
     </button>
+  );
+}
+
+function StockBadge({ stock }: { stock: number }) {
+  const tone =
+    stock === 0
+      ? 'bg-red-50 text-red-500'
+      : stock <= 3
+        ? 'bg-amber-50 text-amber-600'
+        : 'bg-zinc-100 text-zinc-600';
+
+  return (
+    <span
+      aria-label={`库存 ${stock}`}
+      className={cn(
+        'shrink-0 rounded-full px-1.5 py-1 text-[10px] font-semibold leading-none tabular-nums',
+        tone,
+      )}
+    >
+      库存 {stock}
+    </span>
   );
 }
 
@@ -224,8 +245,12 @@ function Home({ active }: { active: boolean }) {
       });
 
       if (confirmed) {
-        setProducts(json);
-        toast(`已导入 ${json.length} 个商品`);
+        const normalized = (json as Product[]).map((item) => ({
+          ...item,
+          stock: normalizeStock(item?.stock),
+        }));
+        setProducts(normalized);
+        toast(`已导入 ${normalized.length} 个商品`);
       }
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
@@ -415,7 +440,9 @@ function Home({ active }: { active: boolean }) {
 
         {filteredProducts.length > 0 ? (
           <main className="grid grid-cols-2 gap-x-3 gap-y-4 px-4 pt-1">
-            {filteredProducts.map((product, index) => (
+            {filteredProducts.map((product, index) => {
+              const stock = normalizeStock(product.stock);
+              return (
               <div
                 key={product.id}
                 className="product-card fade-up"
@@ -444,9 +471,12 @@ function Home({ active }: { active: boolean }) {
                           )}
                         </div>
                         <div className="px-3 pb-3 pt-2.5">
-                          <p className="truncate text-[15px] font-semibold leading-snug text-zinc-900">
-                            {product.brand}
-                          </p>
+                          <div className="flex items-center justify-between gap-1.5">
+                            <p className="min-w-0 truncate text-[15px] font-semibold leading-snug text-zinc-900">
+                              {product.brand}
+                            </p>
+                            <StockBadge stock={stock} />
+                          </div>
                           <p className="mt-1 truncate text-xs text-zinc-500">
                             <span className="font-semibold text-zinc-700">{product.thickness}</span>
                             <span className="mx-1 text-zinc-300">·</span>
@@ -462,9 +492,12 @@ function Home({ active }: { active: boolean }) {
                       </>
                     ) : (
                       <div className="px-3.5 py-3">
-                        <p className="truncate text-[15px] font-semibold leading-snug text-zinc-900">
-                          {product.brand}
-                        </p>
+                        <div className="flex items-center justify-between gap-1.5">
+                          <p className="min-w-0 truncate text-[15px] font-semibold leading-snug text-zinc-900">
+                            {product.brand}
+                          </p>
+                          <StockBadge stock={stock} />
+                        </div>
                         <p className="mt-1 truncate text-xs text-zinc-500">
                           <span className="font-semibold text-zinc-700">{product.thickness}</span>
                           <span className="mx-1 text-zinc-300">·</span>
@@ -480,7 +513,8 @@ function Home({ active }: { active: boolean }) {
                   </div>
                 </Link>
               </div>
-            ))}
+              );
+            })}
           </main>
         ) : products.length === 0 ? (
           <div className="fade-up flex flex-col items-center px-8 pb-10 pt-20 text-center">

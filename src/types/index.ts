@@ -10,6 +10,7 @@ export interface Product {
   cover_url_2?: string | null;
   link: string | null;
   comment: string | null;
+  stock?: number;
 }
 
 export type FilterState = {
