@@ -3,9 +3,12 @@ import { AnimatePresence, MotionConfig } from 'framer-motion';
 import Home from './pages/Home';
 import AddProduct from './pages/AddProduct';
 import ProductDetail from './pages/ProductDetail';
+import { Toaster } from './components/Toaster';
+import { ConfirmHost } from './components/ConfirmHost';
 import { App as CapacitorApp } from '@capacitor/app';
 import { useEffect, useRef } from 'react';
 import type { PageDirection } from './lib/pageTransition';
+import { closeTopOverlay } from './lib/overlay';
 
 function AnimatedRoutes() {
   const location = useLocation();
@@ -31,6 +34,8 @@ function AnimatedRoutes() {
 
   useEffect(() => {
     const listener = CapacitorApp.addListener('backButton', () => {
+      // Close an open sheet / image viewer first, then fall back to page navigation.
+      if (closeTopOverlay()) return;
       if (location.pathname !== '/') {
         navigate(-1);
       } else {
@@ -65,6 +70,8 @@ function App() {
     >
       <HashRouter>
         <AnimatedRoutes />
+        <Toaster />
+        <ConfirmHost />
       </HashRouter>
     </MotionConfig>
   );

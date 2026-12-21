@@ -1,31 +1,32 @@
 import { useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, ExternalLink, Pencil, Trash2, Copy, Check, X, Link as LinkIcon } from 'lucide-react';
+import { ArrowLeft, Pencil, Trash2, Copy, Check, Link2, ImageOff, PackageX } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { MATERIAL_OPTIONS, CROTCH_TYPE_OPTIONS } from '@/types';
 import { useEffect, useRef, useState } from 'react';
 import { useProductStore } from '@/store/useProductStore';
 import { Clipboard } from '@capacitor/clipboard';
 import { pageTransition, pageVariants } from '@/lib/pageTransition';
+import { ImageViewer } from '@/components/ImageViewer';
+import { confirmAction } from '@/lib/confirm';
+import { toast } from '@/lib/toast';
+import { getCrotchLabel, getMaterialLabel } from '@/lib/filters';
+
+const formatDate = (value: string) => {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  return `${date.getFullYear()}.${String(date.getMonth() + 1).padStart(2, '0')}.${String(
+    date.getDate(),
+  ).padStart(2, '0')}`;
+};
 
 export default function ProductDetail({ direction }: { direction: 'forward' | 'backward' }) {
   const navigate = useNavigate();
   const { id } = useParams();
   const { products, deleteProduct } = useProductStore();
-  const [showLinkModal, setShowLinkModal] = useState(false);
   const [isCopiedItem, setIsCopiedItem] = useState(false);
   const [isCopiedLink, setIsCopiedLink] = useState(false);
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
   const [slideDirection, setSlideDirection] = useState(1);
-  const touchStartY = useRef(0);
-  const touchEndY = useRef(0);
   const [showImageModal, setShowImageModal] = useState(false);
-  const modalTouchStartY = useRef(0);
-  const [modalDragY, setModalDragY] = useState(0);
-  const [zoomScale, setZoomScale] = useState(1);
-  const [zoomX, setZoomX] = useState(0);
-  const [zoomY, setZoomY] = useState(0);
-  const pinchStartDistance = useRef<number | null>(null);
-  const pinchStartScale = useRef(1);
   const previousProductIdRef = useRef<string | null>(null);
 
   const safeDecode = (value: string) => {
@@ -45,39 +46,76 @@ export default function ProductDetail({ direction }: { direction: 'forward' | 'b
       previousProductIdRef.current = productId;
       setCurrentImageIndex(0);
       setSlideDirection(1);
+      setShowImageModal(false);
     }
   }, [product?.id]);
 
-  const getLabel = (options: {label: string, value: string}[], value: string | null) => {
-    return options.find(o => o.value === value)?.label || value;
-  };
-
-  const handleDelete = () => {
+  const handleDelete = async () => {
     if (!product) return;
-    if (window.confirm('确定要删除这个商品吗？')) {
-      deleteProduct(product.id);
-      navigate('/', { replace: true });
-    }
+    const confirmed = await confirmAction({
+      title: '删除这件商品？',
+      description: `${product.brand}${
+        product.item_no ? ` · 货号 ${product.item_no}` : ''
+      } 将从收藏中永久移除，无法恢复。`,
+      confirmText: '删除',
+      tone: 'danger',
+    });
+    if (!confirmed) return;
+    deleteProduct(product.id);
+    toast('已删除');
+    navigate('/', { replace: true });
   };
 
   const copyToClipboard = async (text: string, type: 'item' | 'link') => {
     try {
-        await Clipboard.write({ string: text });
-        if (type === 'item') {
-            setIsCopiedItem(true);
-            setTimeout(() => setIsCopiedItem(false), 2000);
-        } else {
-            setIsCopiedLink(true);
-            setTimeout(() => setIsCopiedLink(false), 2000);
-        }
-    } catch (err) {
-        console.error('Failed to copy', err);
+      await Clipboard.write({ string: text });
+      if (type === 'item') {
+        setIsCopiedItem(true);
+        window.setTimeout(() => setIsCopiedItem(false), 1800);
+        toast('已复制品牌与货号');
+      } else {
+        setIsCopiedLink(true);
+        window.setTimeout(() => setIsCopiedLink(false), 1800);
+        toast('已复制商品链接');
+      }
+    } catch (error) {
+      console.error('Failed to copy', error);
+      toast('复制失败，请重试', 'error');
     }
   };
 
-  const images = product ? [product.cover_url, product.cover_url_2].filter(Boolean) as string[] : [];
+  if (!product) {
+    return (
+      <motion.div
+        className="page-shell flex flex-col items-center justify-center gap-3 bg-[#fafafa] px-8 text-center"
+        custom={direction}
+        variants={pageVariants}
+        initial="enter"
+        animate="center"
+        exit="exit"
+        transition={pageTransition}
+      >
+        <div className="flex h-16 w-16 items-center justify-center rounded-[22px] bg-white text-zinc-300 shadow-[0_8px_24px_-12px_rgba(0,0,0,0.2)] ring-1 ring-zinc-100">
+          <PackageX size={26} />
+        </div>
+        <p className="text-[16px] font-semibold text-zinc-900">商品不存在或已被删除</p>
+        <button
+          type="button"
+          onClick={() => navigate('/', { replace: true })}
+          className="mt-2 inline-flex h-10 items-center rounded-full bg-zinc-900 px-5 text-sm font-semibold text-white transition-transform duration-150 active:scale-95"
+        >
+          返回首页
+        </button>
+      </motion.div>
+    );
+  }
+
+  const images = [product.cover_url, product.cover_url_2].filter(Boolean) as string[];
   const safeImageIndex = images.length === 0 ? 0 : currentImageIndex % images.length;
   const hasMultipleImages = images.length > 1;
+  const materialLabel = getMaterialLabel(product.material);
+  const crotchLabel = getCrotchLabel(product.crotch_type);
+  const createdDate = formatDate(product.created_at);
 
   const nextImage = () => {
     if (images.length === 0) return;
@@ -91,123 +129,15 @@ export default function ProductDetail({ direction }: { direction: 'forward' | 'b
     setCurrentImageIndex((prev) => (prev - 1 + images.length) % images.length);
   };
 
-  const handleTouchStart = (e: React.TouchEvent) => {
-    touchStartY.current = e.targetTouches[0].clientY;
-    touchEndY.current = e.targetTouches[0].clientY;
-  };
-
-  const handleTouchMove = (e: React.TouchEvent) => {
-    touchEndY.current = e.targetTouches[0].clientY;
-  };
-
-  const handleTouchEnd = () => {
-    if (!touchStartY.current || !touchEndY.current) return;
-
-    const deltaY = touchEndY.current - touchStartY.current;
-    const isSwipeDownToExpand = deltaY > 70;
-
-    if (isSwipeDownToExpand) {
-      setShowImageModal(true);
-    }
-
-    touchStartY.current = 0;
-    touchEndY.current = 0;
-  };
-
-  const handleModalTouchStart = (e: React.TouchEvent) => {
-    if (e.targetTouches.length === 2) {
-      const [touchA, touchB] = [e.targetTouches[0], e.targetTouches[1]];
-      const distance = Math.hypot(
-        touchA.clientX - touchB.clientX,
-        touchA.clientY - touchB.clientY
-      );
-      pinchStartDistance.current = distance;
-      pinchStartScale.current = zoomScale;
-      return;
-    }
-
-    modalTouchStartY.current = e.targetTouches[0].clientY;
-    setModalDragY(0);
-  };
-
-  const handleModalTouchMove = (e: React.TouchEvent) => {
-    if (e.targetTouches.length === 2) {
-      const [touchA, touchB] = [e.targetTouches[0], e.targetTouches[1]];
-      const distance = Math.hypot(
-        touchA.clientX - touchB.clientX,
-        touchA.clientY - touchB.clientY
-      );
-
-      if (pinchStartDistance.current) {
-        const nextScale = (distance / pinchStartDistance.current) * pinchStartScale.current;
-        setZoomScale(Math.min(4, Math.max(1, nextScale)));
-      }
-
-      return;
-    }
-
-    if (zoomScale > 1) {
-      return;
-    }
-
-    if (!modalTouchStartY.current) return;
-    const currentY = e.targetTouches[0].clientY;
-    const diff = currentY - modalTouchStartY.current;
-    if (diff > 0) {
-      setModalDragY(diff);
-    }
-  };
-
-  const handleModalTouchEnd = () => {
-    if (pinchStartDistance.current) {
-      pinchStartDistance.current = null;
-      pinchStartScale.current = zoomScale;
-    }
-
-    if (modalDragY > 100) {
-      setShowImageModal(false);
-    }
-    setModalDragY(0);
-    modalTouchStartY.current = 0;
-  };
-
-  useEffect(() => {
-    if (!showImageModal) {
-      setZoomScale(1);
-      setZoomX(0);
-      setZoomY(0);
-      pinchStartDistance.current = null;
-      pinchStartScale.current = 1;
-    }
-  }, [showImageModal]);
-
-  if (!product) {
-    return (
-      <motion.div
-        className="page-shell flex flex-col items-center justify-center gap-4 bg-white px-4"
-        custom={direction}
-        variants={pageVariants}
-        initial="enter"
-        animate="center"
-        exit="exit"
-        transition={pageTransition}
-      >
-        <p className="text-gray-700">商品不存在或已被删除</p>
-        <motion.button
-          type="button"
-          whileTap={{ scale: 0.96 }}
-          onClick={() => navigate('/')}
-          className="px-4 py-2 rounded-lg bg-black text-white"
-        >
-          返回首页
-        </motion.button>
-      </motion.div>
-    );
-  }
+  const specs = [
+    { label: '厚度', value: product.thickness || '—' },
+    { label: '材质', value: materialLabel },
+    { label: '裆型', value: crotchLabel },
+  ];
 
   return (
     <motion.div
-      className="page-shell bg-white"
+      className="page-shell flex flex-col bg-[#fafafa]"
       custom={direction}
       variants={pageVariants}
       initial="enter"
@@ -215,291 +145,207 @@ export default function ProductDetail({ direction }: { direction: 'forward' | 'b
       exit="exit"
       transition={pageTransition}
     >
-      <header 
-        className="fixed top-0 left-0 right-0 bg-white/95  shadow-sm z-50 flex items-center justify-between px-4"
-        style={{ paddingTop: 'max(env(safe-area-inset-top), 35px)', paddingBottom: '1rem' }}
+      <header
+        className="relative z-20 shrink-0 px-4"
+        style={{ paddingTop: 'max(env(safe-area-inset-top), 35px)' }}
       >
-        <button 
-          onClick={() => navigate(-1)} 
-          className="w-8 h-8 flex items-center justify-center rounded-full hover:bg-gray-100 active:scale-95 transition-[background-color,transform]"
-        >
-          <ArrowLeft size={24} />
-        </button>
+        <div className="flex h-14 items-center justify-between">
+          <button
+            type="button"
+            aria-label="返回"
+            onClick={() => navigate(-1)}
+            className="-ml-2 flex h-10 w-10 items-center justify-center rounded-full text-zinc-900 transition-[background-color,transform] duration-150 active:scale-90 active:bg-zinc-200/70"
+          >
+            <ArrowLeft size={22} />
+          </button>
 
-        <h1 className="text-lg font-bold text-center truncate px-4">{product.brand}</h1>
-
-        <div className="flex items-center gap-1">
-            <button 
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              aria-label="编辑商品"
               onClick={() => navigate(`/edit/${product.id}`)}
-              className="w-8 h-8 flex items-center justify-center rounded-full hover:bg-gray-100 active:scale-95 transition-[background-color,transform]"
+              className="flex h-10 w-10 items-center justify-center rounded-full text-zinc-900 transition-[background-color,transform] duration-150 active:scale-90 active:bg-zinc-200/70"
             >
-              <Pencil size={20} />
+              <Pencil size={18} />
             </button>
-            <button 
-              onClick={handleDelete}
-              className="w-8 h-8 flex items-center justify-center rounded-full hover:bg-gray-100 active:scale-95 text-red-500 transition-[background-color,transform]"
+            <button
+              type="button"
+              aria-label="删除商品"
+              onClick={() => void handleDelete()}
+              className="-mr-2 flex h-10 w-10 items-center justify-center rounded-full text-zinc-900 transition-[background-color,transform] duration-150 active:scale-90 active:bg-zinc-200/70"
             >
-              <Trash2 size={20} />
+              <Trash2 size={18} />
             </button>
+          </div>
         </div>
       </header>
 
-      <div
-        className="scroll-area absolute inset-0 overflow-y-auto bg-white"
-        style={{ paddingTop: 'calc(max(env(safe-area-inset-top), 35px) + 60px)' }}
-      >
-        {/* Hero Image with Carousel */}
-        <div
-          className="product-hero w-full bg-gray-100 relative overflow-hidden cursor-pointer"
-          onTouchStart={handleTouchStart}
-          onTouchMove={handleTouchMove}
-          onTouchEnd={handleTouchEnd}
-        >
-          {images.length > 0 ? (
-            <AnimatePresence initial={false} custom={slideDirection} mode="sync">
-              <motion.img
-                key={images[safeImageIndex]}
-                src={images[safeImageIndex]}
-                alt={product.brand || 'Product'}
-                custom={slideDirection}
-                className="absolute inset-0 w-full h-full object-cover"
-                variants={{
-                  enter: (direction: number) => ({
-                    x: direction > 0 ? '100%' : '-100%'
-                  }),
-                  center: {
-                    x: 0
-                  },
-                  exit: (direction: number) => ({
-                    x: direction > 0 ? '-100%' : '100%'
-                  })
-                }}
-                initial="enter"
-                animate="center"
-                exit="exit"
-                transition={{
-                  duration: 0.22,
-                  ease: [0.22, 0.61, 0.36, 1],
-                }}
-                drag={hasMultipleImages ? 'x' : false}
-                onTap={() => setShowImageModal(true)}
-                dragConstraints={{ left: 0, right: 0 }}
-                dragElastic={0.18}
-                onDragEnd={(_, info) => {
-                  if (!hasMultipleImages) return;
-                  if (info.offset.x < -60) {
-                    nextImage();
-                  } else if (info.offset.x > 60) {
-                    prevImage();
-                  }
-                }}
-              />
-            </AnimatePresence>
-          ) : (
-            <div className="absolute inset-0 flex items-center justify-center text-gray-500">
-              无图片
-            </div>
-          )}
-
-          {/* Image Indicators */}
-          {hasMultipleImages && (
-            <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex items-center gap-1 z-10 bg-black/30  px-3 py-1.5 rounded-full">
-              {images.map((_, index) => (
-                <div
-                  key={index}
-                  className={`transition-all ${
-                    index === currentImageIndex
-                      ? 'w-2 h-2 rounded-full bg-white'
-                      : 'w-1.5 h-1.5 rounded-full bg-white/50'
-                  }`}
+      <div className="scroll-area relative min-h-0 flex-1 overflow-y-auto pb-10">
+        {/* Hero image */}
+        <div className="px-3">
+          <div
+            className="gpu-layer relative w-full overflow-hidden rounded-[24px] bg-zinc-200/70"
+            style={{ aspectRatio: '3 / 4', maxHeight: '58dvh' }}
+          >
+            {images.length > 0 ? (
+              <AnimatePresence initial={false} custom={slideDirection} mode="sync">
+                <motion.img
+                  key={images[safeImageIndex]}
+                  src={images[safeImageIndex]}
+                  alt={product.brand || '商品图片'}
+                  custom={slideDirection}
+                  className="absolute inset-0 h-full w-full object-cover"
+                  variants={{
+                    enter: (dir: number) => ({ x: dir > 0 ? '100%' : '-100%' }),
+                    center: { x: 0 },
+                    exit: (dir: number) => ({ x: dir > 0 ? '-100%' : '100%' }),
+                  }}
+                  initial="enter"
+                  animate="center"
+                  exit="exit"
+                  transition={{ duration: 0.24, ease: [0.22, 0.61, 0.36, 1] }}
+                  drag={hasMultipleImages ? 'x' : false}
+                  dragConstraints={{ left: 0, right: 0 }}
+                  dragElastic={0.16}
+                  onTap={() => setShowImageModal(true)}
+                  onDragEnd={(_, info) => {
+                    if (!hasMultipleImages) return;
+                    if (info.offset.x < -56) {
+                      nextImage();
+                    } else if (info.offset.x > 56) {
+                      prevImage();
+                    }
+                  }}
                 />
-              ))}
-            </div>
-          )}
+              </AnimatePresence>
+            ) : (
+              <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-zinc-400">
+                <ImageOff size={26} />
+                <span className="text-sm">暂无图片</span>
+              </div>
+            )}
+
+            {hasMultipleImages && (
+              <>
+                <span className="pointer-events-none absolute right-3 top-3 rounded-full bg-black/45 px-2.5 py-1 text-[11px] font-semibold tabular-nums text-white">
+                  {safeImageIndex + 1}/{images.length}
+                </span>
+                <div className="pointer-events-none absolute bottom-3 left-1/2 flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-black/35 px-2.5 py-1.5">
+                  {images.map((_, index) => (
+                    <span
+                      key={index}
+                      className={
+                        index === safeImageIndex
+                          ? 'h-1.5 w-4 rounded-full bg-white transition-all duration-200'
+                          : 'h-1.5 w-1.5 rounded-full bg-white/50 transition-all duration-200'
+                      }
+                    />
+                  ))}
+                </div>
+              </>
+            )}
+
+            <span className="pointer-events-none absolute bottom-3 left-3 rounded-full bg-black/35 px-2.5 py-1 text-[11px] font-medium text-white/85">
+              轻点查看大图
+            </span>
+          </div>
         </div>
 
-        <div className="p-6 -mt-6 bg-white rounded-t-3xl relative z-0 space-y-6 min-h-[40vh] pb-10">
-        {/* Header Info */}
-        <div className="flex justify-between items-start">
-            <div>
-                <h1 className="text-3xl font-bold">{product.brand}</h1>
-                <div className="flex items-center gap-2 mt-1">
-                    <p className="text-gray-500 text-sm">货号: {product.item_no || '无'}</p>
-                    {product.item_no && (
-                        <button 
-                            onClick={() => copyToClipboard(`${product.brand} ${product.item_no}`, 'item')}
-                            className="p-1 text-gray-400 hover:text-black transition-colors"
-                        >
-                            {isCopiedItem ? <Check size={14} className="text-green-500"/> : <Copy size={14} />}
-                        </button>
-                    )}
-                </div>
-            </div>
-            <div className="bg-black text-white px-3 py-1 rounded-full text-sm font-semibold">
+        <div className="space-y-3 px-3 pt-4">
+          {/* Title */}
+          <div className="px-1.5">
+            <div className="flex items-start justify-between gap-3">
+              <h1 className="min-w-0 break-words text-[26px] font-bold leading-tight tracking-tight text-zinc-900">
+                {product.brand}
+              </h1>
+              <span className="mt-1 shrink-0 rounded-full bg-zinc-900 px-3 py-1 text-xs font-bold text-white">
                 {product.thickness}
+              </span>
             </div>
-        </div>
+            <div className="mt-2 flex items-center gap-2 text-sm text-zinc-500">
+              <span>{product.item_no ? `货号 ${product.item_no}` : '暂无货号'}</span>
+              {product.item_no && (
+                <button
+                  type="button"
+                  aria-label="复制品牌与货号"
+                  onClick={() => void copyToClipboard(`${product.brand} ${product.item_no}`, 'item')}
+                  className="inline-flex h-7 items-center gap-1 rounded-full bg-white px-2.5 text-xs font-medium text-zinc-600 ring-1 ring-zinc-200 transition-[transform,color] duration-150 active:scale-95"
+                >
+                  {isCopiedItem ? (
+                    <Check size={12} className="text-emerald-600" />
+                  ) : (
+                    <Copy size={12} />
+                  )}
+                  {isCopiedItem ? '已复制' : '复制'}
+                </button>
+              )}
+            </div>
+          </div>
 
-        {/* Specs Grid */}
-        <div className="grid grid-cols-2 gap-4 py-4 border-t border-b border-gray-100">
-            <div className="space-y-1">
-                <span className="text-xs text-gray-400 uppercase tracking-wider">材质</span>
-                <p className="font-medium">{getLabel(MATERIAL_OPTIONS, product.material)}</p>
-            </div>
-            <div className="space-y-1">
-                <span className="text-xs text-gray-400 uppercase tracking-wider">裆型</span>
-                <p className="font-medium">{getLabel(CROTCH_TYPE_OPTIONS, product.crotch_type)}</p>
-            </div>
-        </div>
+          {/* Specs */}
+          <div className="grid grid-cols-3 gap-2">
+            {specs.map((spec) => (
+              <div
+                key={spec.label}
+                className="min-w-0 rounded-2xl bg-white px-3 py-3 shadow-[0_1px_2px_rgba(0,0,0,0.03)] ring-1 ring-zinc-100"
+              >
+                <p className="text-[11px] font-medium text-zinc-400">{spec.label}</p>
+                <p className="mt-0.5 truncate text-[15px] font-semibold text-zinc-900">{spec.value}</p>
+              </div>
+            ))}
+          </div>
 
-        {/* Product Link Display Box */}
-        {product.link && (
-            <div className="space-y-2">
-                <h3 className="font-semibold text-lg flex items-center gap-2">
-                    <LinkIcon size={18} />
-                    商品链接
-                </h3>
-                <div className="bg-gray-50 p-4 rounded-xl flex items-center justify-between gap-3 group">
-                    <p className="text-gray-600 text-sm truncate flex-1">
-                        {product.link}
-                    </p>
-                    <button 
-                        onClick={() => copyToClipboard(product.link!, 'link')}
-                        className="p-2 bg-white rounded-lg shadow-sm active:scale-95 transition-transform"
-                    >
-                        {isCopiedLink ? <Check size={16} className="text-green-500"/> : <Copy size={16} />}
-                    </button>
-                </div>
-            </div>
-        )}
+          {/* Link */}
+          {product.link && (
+            <section className="rounded-2xl bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)] ring-1 ring-zinc-100">
+              <div className="flex items-center gap-1.5 text-zinc-400">
+                <Link2 size={15} />
+                <h2 className="text-[13px] font-semibold text-zinc-500">商品链接</h2>
+              </div>
+              <p className="mt-2 max-h-32 overflow-y-auto whitespace-pre-wrap break-all text-sm leading-relaxed text-zinc-700">
+                {product.link}
+              </p>
+              <button
+                type="button"
+                onClick={() => void copyToClipboard(product.link!, 'link')}
+                className="mt-3 flex h-11 w-full items-center justify-center gap-1.5 rounded-xl bg-zinc-900 text-sm font-semibold text-white transition-[transform,background-color] duration-150 active:scale-[0.98]"
+              >
+                {isCopiedLink ? <Check size={16} /> : <Copy size={16} />}
+                {isCopiedLink ? '已复制链接' : '复制链接'}
+              </button>
+            </section>
+          )}
 
-        {/* Comment */}
-        {product.comment && (
-            <div className="space-y-2">
-                <h3 className="font-semibold text-lg">备注</h3>
-                <p className="text-gray-600 leading-relaxed bg-gray-50 p-4 rounded-xl">
-                    {product.comment}
-                </p>
-            </div>
-        )}
+          {/* Comment */}
+          {product.comment && (
+            <section className="rounded-2xl bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)] ring-1 ring-zinc-100">
+              <h2 className="text-[13px] font-semibold text-zinc-500">备注</h2>
+              <p className="mt-2 whitespace-pre-wrap break-words text-[15px] leading-relaxed text-zinc-800">
+                {product.comment}
+              </p>
+            </section>
+          )}
 
-        {/* Link Button (Bottom Action) */}
-        {product.link && (
-             <button 
-                onClick={() => setShowLinkModal(true)}
-                className="flex items-center justify-center gap-2 w-full bg-gray-900 text-white py-4 rounded-xl font-semibold active:scale-[0.99] transition-transform"
-             >
-                <ExternalLink size={18} />
-                查看完整链接
-             </button>
-        )}
+          {createdDate && (
+            <p className="pt-2 text-center text-xs text-zinc-400">收录于 {createdDate}</p>
+          )}
         </div>
       </div>
 
-      {/* Link Modal */}
-      <AnimatePresence>
-        {showLinkModal && product.link && (
-            <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center">
-                <motion.div
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    exit={{ opacity: 0 }}
-                    onClick={() => setShowLinkModal(false)}
-                    className="absolute inset-0 bg-black/60 "
-                />
-                <motion.div
-                    initial={{ y: 48, opacity: 0, scale: 0.98 }}
-                    animate={{ y: 0, opacity: 1, scale: 1 }}
-                    exit={{ y: 32, opacity: 0, scale: 0.98 }}
-                    transition={{ duration: 0.2, ease: [0.22, 0.61, 0.36, 1] }}
-                    className="relative bg-white w-full max-w-md rounded-t-3xl sm:rounded-2xl p-6 space-y-6 m-0 sm:m-4 shadow-2xl"
-                >
-                    <div className="flex justify-between items-center">
-                        <h3 className="text-xl font-bold">商品链接</h3>
-                        <button type="button" aria-label="关闭商品链接" onClick={() => setShowLinkModal(false)} className="p-2 bg-gray-100 rounded-full active:scale-95 transition-transform">
-                            <X size={20} />
-                        </button>
-                    </div>
-
-                    <div className="bg-gray-50 p-4 rounded-xl max-h-[40vh] overflow-y-auto break-all text-sm text-gray-700 leading-relaxed border border-gray-100">
-                        {product.link}
-                    </div>
-
-                    <button
-                        onClick={() => copyToClipboard(product.link!, 'link')}
-                        className="w-full flex items-center justify-center gap-2 bg-black text-white py-4 rounded-xl font-bold text-lg shadow-lg active:scale-[0.99] transition-transform"
-                    >
-                        {isCopiedLink ? <Check size={20} /> : <Copy size={20} />}
-                        {isCopiedLink ? '已复制' : '一键复制链接'}
-                    </button>
-                </motion.div>
-            </div>
-        )}
-      </AnimatePresence>
-
-      {/* Image Modal */}
       <AnimatePresence>
         {showImageModal && images.length > 0 && (
-            <div className="fixed inset-0 z-50 flex items-center justify-center">
-                <motion.div
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    exit={{ opacity: 0 }}
-                    onClick={() => setShowImageModal(false)}
-                    className="absolute inset-0 bg-black"
-                />
-                <motion.div
-                  initial={{ scale: 0.96, opacity: 0 }}
-                  animate={{
-                      scale: 1,
-                      opacity: Math.max(0, 1 - modalDragY / 300),
-                      y: modalDragY
-                    }}
-                    exit={{ scale: 0.96, opacity: 0 }}
-                    transition={{ duration: 0.2, ease: [0.22, 0.61, 0.36, 1] }}
-                     className="relative w-full h-full flex items-center justify-center p-4"
-                     onTouchStart={handleModalTouchStart}
-                     onTouchMove={handleModalTouchMove}
-                     onTouchEnd={handleModalTouchEnd}
-                >
-                    <motion.img
-                        src={images[safeImageIndex]}
-                        alt={product.brand || 'Product'}
-                        className="max-w-full max-h-full object-contain"
-                        animate={{
-                          scale: zoomScale,
-                          x: zoomX,
-                          y: zoomY,
-                        }}
-                        transition={{ duration: 0.2, ease: [0.22, 0.61, 0.36, 1] }}
-                        drag={zoomScale > 1 ? true : false}
-                        dragMomentum={false}
-                        onDoubleClick={() => {
-                          if (zoomScale > 1) {
-                            setZoomScale(1);
-                            setZoomX(0);
-                            setZoomY(0);
-                          } else {
-                            setZoomScale(2);
-                          }
-                        }}
-                    />
-                    <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setShowImageModal(false);
-                        }}
-                        aria-label="关闭图片预览"
-                        className="absolute top-4 right-4 bg-white/20  p-2 rounded-full text-white active:scale-95 transition-transform"
-                        style={{ top: 'max(env(safe-area-inset-top), 16px)' }}
-                    >
-                        <X size={24} />
-                    </button>
-                </motion.div>
-            </div>
+          <ImageViewer
+            images={images}
+            index={safeImageIndex}
+            alt={product.brand || '商品图片'}
+            onIndexChange={(nextIndex) => {
+              setSlideDirection(nextIndex > safeImageIndex ? 1 : -1);
+              setCurrentImageIndex(nextIndex);
+            }}
+            onClose={() => setShowImageModal(false)}
+          />
         )}
       </AnimatePresence>
-
     </motion.div>
   );
 }

@@ -1,186 +1,137 @@
-import { Drawer } from 'vaul';
-import { useRef, useState } from 'react';
+import { BottomSheet } from '@/components/BottomSheet';
 import { cn } from '@/lib/utils';
-import { THICKNESS_OPTIONS, MATERIAL_OPTIONS, CROTCH_TYPE_OPTIONS, FilterState } from '@/types';
-import { Filter, SlidersHorizontal } from 'lucide-react';
+import {
+  CROTCH_TYPE_OPTIONS,
+  FilterState,
+  MATERIAL_OPTIONS,
+  THICKNESS_OPTIONS,
+} from '@/types';
+import { useEffect, useMemo, useState } from 'react';
+import { emptyFilters } from '@/lib/filters';
+import { Check } from 'lucide-react';
 
 interface FilterDrawerProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  value: FilterState;
   onApply: (filters: FilterState) => void;
+  countFor: (filters: FilterState) => number;
 }
 
-const emptyFilters = (): FilterState => ({
-  thickness: [],
-  material: [],
-  crotch_type: [],
-});
+type Option = { label: string; value: string };
 
-export function FilterDrawer({ onApply }: FilterDrawerProps) {
-  const [open, setOpen] = useState(false);
-  const [filters, setFilters] = useState<FilterState>(emptyFilters);
-  const touchStartY = useRef(0);
-  const touchEndY = useRef(0);
+function FilterSection({
+  title,
+  options,
+  selected,
+  onToggle,
+}: {
+  title: string;
+  options: Option[];
+  selected: string[];
+  onToggle: (value: string) => void;
+}) {
+  return (
+    <section className="pt-4 first:pt-2">
+      <h3 className="mb-2.5 text-[13px] font-semibold text-zinc-500">{title}</h3>
+      <div className="flex flex-wrap gap-2">
+        {options.map((option) => {
+          const active = selected.includes(option.value);
+          return (
+            <button
+              key={option.value}
+              type="button"
+              aria-pressed={active}
+              onClick={() => onToggle(option.value)}
+              className={cn(
+                'flex h-10 items-center gap-1 rounded-xl px-4 text-sm font-medium transition-[color,background-color,transform] duration-150 active:scale-[0.96]',
+                active ? 'bg-zinc-900 text-white' : 'bg-zinc-100 text-zinc-700',
+              )}
+            >
+              {active && <Check size={14} strokeWidth={2.5} />}
+              {option.label}
+            </button>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
 
-  const selectedCount = filters.thickness.length + filters.material.length + filters.crotch_type.length;
+export function FilterDrawer({ open, onOpenChange, value, onApply, countFor }: FilterDrawerProps) {
+  const [draft, setDraft] = useState<FilterState>(value);
 
-  const toggleFilter = (category: keyof FilterState, value: string) => {
-    setFilters((prev) => {
-      const current = prev[category] as string[];
-      const exists = current.includes(value);
+  useEffect(() => {
+    if (open) setDraft(value);
+  }, [open, value]);
+
+  const selectedCount = draft.thickness.length + draft.material.length + draft.crotch_type.length;
+  const resultCount = useMemo(() => countFor(draft), [countFor, draft]);
+
+  const thicknessOptions = useMemo<Option[]>(
+    () => THICKNESS_OPTIONS.map((item) => ({ label: item, value: item })),
+    [],
+  );
+
+  const toggleFilter = (category: keyof FilterState, optionValue: string) => {
+    setDraft((prev) => {
+      const current = prev[category];
+      const exists = current.includes(optionValue);
       return {
         ...prev,
-        [category]: exists
-          ? current.filter((item) => item !== value)
-          : [...current, value],
+        [category]: exists ? current.filter((item) => item !== optionValue) : [...current, optionValue],
       };
     });
   };
 
-  const handleReset = () => {
-    const nextFilters = emptyFilters();
-    setFilters(nextFilters);
-    onApply(nextFilters);
-  };
-
-  const handleApply = () => {
-    onApply(filters);
-    setOpen(false);
-  };
-
-  const handleTriggerTouchStart = (event: React.TouchEvent) => {
-    touchStartY.current = event.targetTouches[0].clientY;
-    touchEndY.current = event.targetTouches[0].clientY;
-  };
-
-  const handleTriggerTouchMove = (event: React.TouchEvent) => {
-    touchEndY.current = event.targetTouches[0].clientY;
-  };
-
-  const handleTriggerTouchEnd = () => {
-    const deltaY = touchStartY.current - touchEndY.current;
-    if (deltaY > 32) {
-      setOpen(true);
-    }
-    touchStartY.current = 0;
-    touchEndY.current = 0;
-  };
-
-  const optionClassName = (selected: boolean) => cn(
-    'px-4 py-2 rounded-full border text-sm transition-[color,background-color,border-color,transform] duration-150 active:scale-[0.98]',
-    selected
-      ? 'bg-black text-white border-black shadow-sm'
-      : 'bg-white text-gray-700 border-gray-200 hover:border-gray-400',
-  );
-
   return (
-    <Drawer.Root shouldScaleBackground={false} open={open} onOpenChange={setOpen}>
-      <Drawer.Trigger asChild>
-        <button
-          type="button"
-          aria-label={selectedCount > 0 ? `打开筛选，已选择 ${selectedCount} 项` : '打开筛选'}
-          className="group w-full h-full flex items-center justify-center cursor-grab active:cursor-grabbing"
-          onTouchStart={handleTriggerTouchStart}
-          onTouchMove={handleTriggerTouchMove}
-          onTouchEnd={handleTriggerTouchEnd}
-        >
-          <span className="absolute right-6 text-gray-400 flex items-center gap-1 transition-transform duration-150 group-active:scale-95">
-            <SlidersHorizontal size={20} />
-            {selectedCount > 0 && (
-              <span className="min-w-5 h-5 px-1 rounded-full bg-black text-white text-[11px] font-semibold flex items-center justify-center">
-                {selectedCount}
-              </span>
-            )}
-          </span>
-        </button>
-      </Drawer.Trigger>
-
-      <Drawer.Portal>
-        <Drawer.Overlay className="fixed inset-0 z-40 bg-black/0 data-[state=open]:bg-black/35 transition-colors duration-200" />
-        <Drawer.Content
-          className="fixed bottom-0 left-0 right-0 z-50 flex h-[85dvh] flex-col rounded-t-3xl bg-white shadow-[0_-18px_50px_rgba(0,0,0,0.16)] outline-none"
-          style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
-        >
-          <div className="scroll-area flex-1 overflow-y-auto rounded-t-3xl bg-white p-4">
-            <div className="mx-auto mb-7 h-1.5 w-12 flex-shrink-0 rounded-full bg-zinc-300" />
-
-            <div className="mx-auto max-w-md space-y-8">
-              <div className="flex items-center justify-between">
-                <div>
-                  <Drawer.Title className="text-2xl font-bold">筛选</Drawer.Title>
-                  <Drawer.Description className="mt-1 text-sm text-gray-400">
-                    {selectedCount > 0 ? `已选择 ${selectedCount} 项条件` : '选择条件后应用到商品列表'}
-                  </Drawer.Description>
-                </div>
-                <Filter className="h-6 w-6 text-gray-400" />
-              </div>
-
-              <section>
-                <h3 className="mb-3 font-semibold">厚度</h3>
-                <div className="flex flex-wrap gap-2">
-                  {THICKNESS_OPTIONS.map((option) => (
-                    <button
-                      type="button"
-                      key={option}
-                      onClick={() => toggleFilter('thickness', option)}
-                      className={optionClassName(filters.thickness.includes(option))}
-                    >
-                      {option}
-                    </button>
-                  ))}
-                </div>
-              </section>
-
-              <section>
-                <h3 className="mb-3 font-semibold">材质</h3>
-                <div className="flex flex-wrap gap-2">
-                  {MATERIAL_OPTIONS.map((option) => (
-                    <button
-                      type="button"
-                      key={option.value}
-                      onClick={() => toggleFilter('material', option.value)}
-                      className={optionClassName(filters.material.includes(option.value))}
-                    >
-                      {option.label}
-                    </button>
-                  ))}
-                </div>
-              </section>
-
-              <section>
-                <h3 className="mb-3 font-semibold">裆型</h3>
-                <div className="flex flex-wrap gap-2">
-                  {CROTCH_TYPE_OPTIONS.map((option) => (
-                    <button
-                      type="button"
-                      key={option.value}
-                      onClick={() => toggleFilter('crotch_type', option.value)}
-                      className={optionClassName(filters.crotch_type.includes(option.value))}
-                    >
-                      {option.label}
-                    </button>
-                  ))}
-                </div>
-              </section>
-            </div>
-          </div>
-
-          <div className="mt-auto flex gap-3 border-t bg-gray-50 p-4">
-            <button
-              type="button"
-              onClick={handleReset}
-              className="flex-1 rounded-xl border border-gray-300 bg-white py-3 font-semibold transition-transform duration-150 active:scale-[0.97]"
-            >
-              重置
-            </button>
-            <button
-              type="button"
-              onClick={handleApply}
-              className="flex-[2] rounded-xl bg-black py-3 font-semibold text-white shadow-sm transition-transform duration-150 active:scale-[0.98]"
-            >
-              应用筛选{selectedCount > 0 ? ` · ${selectedCount}` : ''}
-            </button>
-          </div>
-        </Drawer.Content>
-      </Drawer.Portal>
-    </Drawer.Root>
+    <BottomSheet
+      open={open}
+      onOpenChange={onOpenChange}
+      title="筛选"
+      description={selectedCount > 0 ? `已选择 ${selectedCount} 项条件` : '按厚度、材质、裆型快速缩小范围'}
+      footer={
+        <div className="flex gap-2.5">
+          <button
+            type="button"
+            onClick={() => setDraft(emptyFilters())}
+            disabled={selectedCount === 0}
+            className="h-12 flex-1 rounded-2xl bg-zinc-100 text-[15px] font-semibold text-zinc-700 transition-[transform,color] duration-150 active:scale-[0.97] disabled:text-zinc-400"
+          >
+            重置
+          </button>
+          <button
+            type="button"
+            disabled={resultCount === 0}
+            onClick={() => {
+              onApply(draft);
+              onOpenChange(false);
+            }}
+            className="h-12 flex-[1.6] rounded-2xl bg-zinc-900 text-[15px] font-semibold text-white transition-[transform,background-color] duration-150 active:scale-[0.97] disabled:bg-zinc-300"
+          >
+            {resultCount === 0 ? '没有符合条件的商品' : `查看 ${resultCount} 件商品`}
+          </button>
+        </div>
+      }
+    >
+      <FilterSection
+        title="厚度"
+        options={thicknessOptions}
+        selected={draft.thickness}
+        onToggle={(optionValue) => toggleFilter('thickness', optionValue)}
+      />
+      <FilterSection
+        title="材质"
+        options={MATERIAL_OPTIONS}
+        selected={draft.material}
+        onToggle={(optionValue) => toggleFilter('material', optionValue)}
+      />
+      <FilterSection
+        title="裆型"
+        options={CROTCH_TYPE_OPTIONS}
+        selected={draft.crotch_type}
+        onToggle={(optionValue) => toggleFilter('crotch_type', optionValue)}
+      />
+    </BottomSheet>
   );
 }

@@ -1,9 +1,23 @@
 import { Link } from 'react-router-dom';
-import { Plus, Download, Upload, MoreHorizontal, RefreshCw } from 'lucide-react';
+import {
+  ChevronRight,
+  Download,
+  Images,
+  MoreHorizontal,
+  Plus,
+  RefreshCw,
+  RotateCcw,
+  Search,
+  SearchX,
+  SlidersHorizontal,
+  Sparkles,
+  Upload,
+  X,
+} from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { FilterDrawer } from '@/features/home/FilterDrawer';
-import { FilterState, MATERIAL_OPTIONS } from '@/types';
-import { useEffect, useState, useMemo } from 'react';
+import { FilterState } from '@/types';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useProductStore } from '@/store/useProductStore';
 import { Filesystem, Directory } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
@@ -12,47 +26,113 @@ import { FilePicker } from '@capawesome/capacitor-file-picker';
 import { pageTransition, pageVariants } from '@/lib/pageTransition';
 import { checkForAppUpdate, installLatestApk, type AppUpdateProgress } from '@/lib/appUpdate';
 import { decodeBase64ToUtf8, encodeUtf8ToBase64, repairBackupValue } from '@/lib/backupCodec';
+import { BottomSheet } from '@/components/BottomSheet';
+import { confirmAction } from '@/lib/confirm';
+import { toast } from '@/lib/toast';
+import {
+  countActiveFilters,
+  describeFilters,
+  emptyFilters,
+  filterProducts,
+  getMaterialLabel,
+  matchesFilters,
+  matchesQuery,
+} from '@/lib/filters';
+
+const wait = (ms: number) => new Promise((resolve) => window.setTimeout(resolve, ms));
+
+function formatBytes(bytes: number) {
+  if (!bytes || bytes <= 0) return '0 B';
+  const units = ['B', 'KB', 'MB', 'GB'];
+  const index = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), units.length - 1);
+  const value = bytes / 1024 ** index;
+  return `${value >= 10 || index === 0 ? value.toFixed(0) : value.toFixed(1)} ${units[index]}`;
+}
+
+function SheetRow({
+  icon,
+  title,
+  subtitle,
+  onClick,
+  disabled,
+}: {
+  icon: ReactNode;
+  title: string;
+  subtitle: string;
+  onClick: () => void;
+  disabled?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      className="flex w-full items-center gap-3.5 rounded-2xl px-2 py-3 text-left transition-[background-color,transform] duration-150 active:scale-[0.985] active:bg-zinc-100 disabled:opacity-60"
+    >
+      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-zinc-100 text-zinc-700">
+        {icon}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-[15px] font-semibold text-zinc-900">{title}</span>
+        <span className="mt-0.5 block truncate text-xs text-zinc-500">{subtitle}</span>
+      </span>
+      <ChevronRight size={18} className="shrink-0 text-zinc-300" />
+    </button>
+  );
+}
 
 export default function Home({ direction }: { direction: 'forward' | 'backward' }) {
   const products = useProductStore((state) => state.products);
   const setProducts = useProductStore((state) => state.setProducts);
-  const [activeFilters, setActiveFilters] = useState<FilterState>({
-    thickness: [],
-    material: [],
-    crotch_type: []
-  });
-  const [showMenu, setShowMenu] = useState(false);
+
+  const [activeFilters, setActiveFilters] = useState<FilterState>(emptyFilters);
+  const [query, setQuery] = useState('');
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
   const [isCheckingUpdate, setIsCheckingUpdate] = useState(false);
   const [updateProgress, setUpdateProgress] = useState<AppUpdateProgress | null>(null);
   const [updateTargetVersion, setUpdateTargetVersion] = useState<string | null>(null);
-  const [appVersion, setAppVersion] = useState('1.3');
+  const [appVersion, setAppVersion] = useState('1.3.5');
 
   useEffect(() => {
     void CapacitorApp.getInfo()
-      .then((info) => setAppVersion(info.version || '1.3'))
+      .then((info) => setAppVersion(info.version || '1.3.5'))
       .catch((error) => console.error('Failed to read app version:', error));
   }, []);
 
-  const handleApplyFilters = (filters: FilterState) => {
-    setActiveFilters(filters);
+  const filteredProducts = useMemo(
+    () => filterProducts(products, activeFilters, query),
+    [products, activeFilters, query],
+  );
+
+  const countFor = useCallback(
+    (filters: FilterState) =>
+      products.filter((product) => matchesFilters(product, filters) && matchesQuery(product, query)).length,
+    [products, query],
+  );
+
+  const activeFilterCount = countActiveFilters(activeFilters);
+  const chips = describeFilters(activeFilters);
+  const trimmedQuery = query.trim();
+  const hasActive = chips.length > 0 || trimmedQuery.length > 0;
+
+  const removeChip = (key: 'thickness' | 'material' | 'crotch_type', chipValue: string) => {
+    setActiveFilters((prev) => ({
+      ...prev,
+      [key]: prev[key].filter((item) => item !== chipValue),
+    }));
   };
 
-  const getMaterialLabel = (value: string | null) => {
-    return MATERIAL_OPTIONS.find(o => o.value === value)?.label || value;
+  const clearAll = () => {
+    setActiveFilters(emptyFilters());
+    setQuery('');
   };
-
-  const filteredProducts = useMemo(() => {
-    return products.filter(product => {
-        const matchesThickness = activeFilters.thickness.length === 0 || (product.thickness && activeFilters.thickness.includes(product.thickness));
-        const matchesMaterial = activeFilters.material.length === 0 || (product.material && activeFilters.material.includes(product.material));
-        const matchesCrotch = activeFilters.crotch_type.length === 0 || (product.crotch_type && activeFilters.crotch_type.includes(product.crotch_type));
-        
-        return matchesThickness && matchesMaterial && matchesCrotch;
-    });
-  }, [products, activeFilters]);
 
   // Android backup export
   const handleExport = async () => {
+    setMoreOpen(false);
+    await wait(220);
+
     const data = JSON.stringify(repairBackupValue(products), null, 2);
     const fileName = `wahaha_backup_${new Date().toISOString().split('T')[0]}.json`;
 
@@ -82,18 +162,19 @@ export default function Home({ direction }: { direction: 'forward' | 'backward' 
           data: encodeUtf8ToBase64(data),
           directory: Directory.Documents,
         });
-        alert('已保存到文档目录，请在文件管理器中查看');
+        toast('已保存到文档目录，可在文件管理器中查看');
       } catch (saveError) {
         console.error('Android export failed:', saveError);
-        alert(`导出失败，请检查文件权限。错误: ${saveError}`);
+        toast('导出失败，请检查文件权限后重试', 'error');
       }
-    } finally {
-      setShowMenu(false);
     }
   };
 
   // Android backup import
   const handleImportClick = async () => {
+    setMoreOpen(false);
+    await wait(220);
+
     try {
       const result = await FilePicker.pickFiles({
         types: ['application/json'],
@@ -109,55 +190,54 @@ export default function Home({ direction }: { direction: 'forward' | 'backward' 
       const parsed = JSON.parse(jsonContent);
       const json = repairBackupValue(parsed);
       if (!Array.isArray(json)) {
-        alert('文件格式错误：必须是商品数组');
+        toast('文件格式错误：必须是商品数组', 'error');
         return;
       }
 
-      if (window.confirm(`确认导入 ${json.length} 个商品吗？这将覆盖当前数据。`)) {
+      const confirmed = await confirmAction({
+        title: `导入 ${json.length} 个商品？`,
+        description: `导入后将覆盖当前收藏的 ${products.length} 个商品，此操作无法撤销。`,
+        confirmText: '覆盖导入',
+        tone: 'danger',
+      });
+
+      if (confirmed) {
         setProducts(json);
-        alert('导入成功！');
+        toast(`已导入 ${json.length} 个商品`);
       }
     } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      if (/cancel/i.test(message)) return;
       console.error('Android backup import failed:', error);
-      alert('导入失败：文件损坏或格式不正确');
-    } finally {
-      setShowMenu(false);
+      toast('导入失败：文件损坏或格式不正确', 'error');
     }
-  };
-
-  const formatBytes = (bytes: number) => {
-    if (!bytes || bytes <= 0) return '0 B';
-    const units = ['B', 'KB', 'MB', 'GB'];
-    const index = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), units.length - 1);
-    const value = bytes / 1024 ** index;
-    return `${value >= 10 || index === 0 ? value.toFixed(0) : value.toFixed(1)} ${units[index]}`;
   };
 
   const handleUpdate = async () => {
     if (isCheckingUpdate || updateProgress) return;
 
+    setMoreOpen(false);
+    await wait(200);
     setIsCheckingUpdate(true);
-    setUpdateProgress(null);
-    setUpdateTargetVersion(null);
+
     try {
       const updateInfo = await checkForAppUpdate();
 
       if (!updateInfo.hasUpdate) {
-        alert(`当前已是最新版本 (${updateInfo.currentVersion})`);
-        setShowMenu(false);
+        toast(`当前已是最新版本 v${updateInfo.currentVersion}`, 'info');
         return;
       }
 
-      const confirmed = window.confirm(
-        `发现新版本 ${updateInfo.latestVersion}，当前版本 ${updateInfo.currentVersion}。\n\n是否立即下载并安装？`
-      );
+      const confirmed = await confirmAction({
+        title: `发现新版本 v${updateInfo.latestVersion}`,
+        description: `当前版本 v${updateInfo.currentVersion}${
+          updateInfo.assetSize ? `，安装包 ${formatBytes(updateInfo.assetSize)}` : ''
+        }。是否立即下载并安装？`,
+        confirmText: '立即更新',
+      });
 
-      if (!confirmed) {
-        setShowMenu(false);
-        return;
-      }
+      if (!confirmed) return;
 
-      setShowMenu(false);
       setUpdateTargetVersion(updateInfo.latestVersion);
       setUpdateProgress({
         downloadedBytes: 0,
@@ -181,20 +261,29 @@ export default function Home({ direction }: { direction: 'forward' | 'backward' 
         stage: 'installing',
         indeterminate: false,
       }));
+
+      window.setTimeout(() => {
+        setUpdateProgress(null);
+        setUpdateTargetVersion(null);
+      }, 2600);
     } catch (error) {
       console.error('Update failed:', error);
       setUpdateProgress(null);
       setUpdateTargetVersion(null);
-      alert(`检查更新失败: ${error}`);
+      toast(`更新失败：${error instanceof Error ? error.message : String(error)}`, 'error');
     } finally {
       setIsCheckingUpdate(false);
-      setShowMenu(false);
     }
   };
 
+  const updatePercent = updateProgress
+    ? Math.max(0, Math.min(100, Math.round(updateProgress.percent)))
+    : 0;
+  const updateIndeterminate = !!updateProgress && (updateProgress.indeterminate || updateProgress.percent < 0);
+
   return (
     <motion.div
-      className="page-shell bg-gray-50"
+      className="page-shell flex flex-col bg-[#fafafa]"
       custom={direction}
       variants={pageVariants}
       initial="enter"
@@ -203,64 +292,251 @@ export default function Home({ direction }: { direction: 'forward' | 'backward' 
       transition={pageTransition}
     >
       <header
-        className="fixed top-0 left-0 right-0 bg-white shadow-sm z-50 flex items-center justify-between px-4 gpu-layer"
-        style={{ paddingTop: 'max(env(safe-area-inset-top), 35px)', paddingBottom: '1rem' }}
+        className="relative z-20 shrink-0 bg-[#fafafa] px-4"
+        style={{ paddingTop: 'max(env(safe-area-inset-top), 35px)' }}
       >
-        <div className="w-8" />
-        <h1 className="text-xl font-bold text-center">袜哈哈</h1>
-        <div className="relative">
+        <div className="flex h-14 items-center justify-between">
+          <div className="flex min-w-0 items-baseline gap-2">
+            <h1 className="text-[22px] font-bold tracking-tight text-zinc-900">袜哈哈</h1>
+            {products.length > 0 && (
+              <span className="text-xs font-medium tabular-nums text-zinc-400">
+                {hasActive ? `${filteredProducts.length} / ${products.length}` : `${products.length} 件`}
+              </span>
+            )}
+          </div>
           <button
             type="button"
             aria-label="更多操作"
-            aria-expanded={showMenu}
-            onClick={() => setShowMenu((value) => !value)}
-            className="w-8 h-8 flex items-center justify-center rounded-full hover:bg-gray-100 active:scale-90 transition-[background-color,transform]"
+            onClick={() => setMoreOpen(true)}
+            className="-mr-2 flex h-10 w-10 items-center justify-center rounded-full text-zinc-800 transition-[background-color,transform] duration-150 active:scale-90 active:bg-zinc-200/70"
           >
             <MoreHorizontal size={24} />
           </button>
-
-          <AnimatePresence>
-            {showMenu && (
-              <motion.div
-                initial={{ opacity: 0, y: -6 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -4 }}
-                transition={{ duration: 0.16, ease: [0.22, 0.61, 0.36, 1] }}
-                className="absolute top-full right-0 mt-2 bg-white rounded-2xl shadow-xl border border-gray-100 overflow-hidden min-w-[150px] z-50 origin-top-right gpu-layer"
-              >
-                <button
-                  type="button"
-                  onClick={handleExport}
-                  className="w-full flex items-center gap-3 px-4 py-3 hover:bg-gray-50 active:bg-gray-100 transition-colors text-sm font-medium text-left"
-                >
-                  <Upload size={18} />
-                  导出数据
-                </button>
-                <button
-                  type="button"
-                  onClick={handleImportClick}
-                  className="w-full flex items-center gap-3 px-4 py-3 hover:bg-gray-50 active:bg-gray-100 transition-colors text-sm font-medium text-left text-red-600"
-                >
-                  <Download size={18} />
-                  导入数据
-                </button>
-                <button
-                  type="button"
-                  onClick={handleUpdate}
-                  disabled={isCheckingUpdate || !!updateProgress}
-                  className="w-full flex items-center gap-3 px-4 py-3 hover:bg-gray-50 active:bg-gray-100 transition-colors text-sm font-medium text-left disabled:opacity-60"
-                >
-                  <RefreshCw size={18} className={isCheckingUpdate || updateProgress ? 'animate-spin' : ''} />
-                  {updateProgress ? '下载中...' : isCheckingUpdate ? '检查中...' : '更新应用'}
-                </button>
-                <div className="border-t border-gray-100 px-4 py-2.5 text-center text-xs text-gray-400">
-                  版本 v{appVersion}
-                </div>
-              </motion.div>
-            )}
-          </AnimatePresence>
         </div>
       </header>
+
+      <div
+        className="scroll-area relative min-h-0 flex-1 overflow-y-auto"
+        style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 112px)' }}
+      >
+        {products.length > 0 && (
+          <div className="px-4 pb-3 pt-1">
+            <div className="relative">
+              <Search
+                size={18}
+                className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-400"
+              />
+              <input
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                type="text"
+                inputMode="search"
+                enterKeyHint="search"
+                autoComplete="off"
+                autoCorrect="off"
+                spellCheck={false}
+                aria-label="搜索商品"
+                placeholder="搜索品牌、货号、备注"
+                className="h-11 w-full rounded-full border border-transparent bg-white pl-10 pr-10 text-[15px] text-zinc-900 shadow-[0_1px_2px_rgba(0,0,0,0.04)] outline-none ring-1 ring-zinc-200/70 transition-[box-shadow,border-color] duration-150 placeholder:text-zinc-400 focus:border-zinc-900 focus:ring-1 focus:ring-zinc-900"
+              />
+              {query.length > 0 && (
+                <button
+                  type="button"
+                  aria-label="清空搜索"
+                  onClick={() => setQuery('')}
+                  className="absolute right-1.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full text-zinc-400 transition-transform duration-150 active:scale-90 active:bg-zinc-100"
+                >
+                  <X size={16} />
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+
+        {chips.length > 0 && (
+          <div className="flex flex-wrap items-center gap-1.5 px-4 pb-3">
+            {chips.map((chip) => (
+              <button
+                key={`${chip.key}-${chip.value}`}
+                type="button"
+                onClick={() => removeChip(chip.key, chip.value)}
+                aria-label={`移除筛选 ${chip.label}`}
+                className="flex h-8 items-center gap-1 rounded-full bg-zinc-900 pl-3 pr-2 text-xs font-medium text-white transition-transform duration-150 active:scale-95"
+              >
+                {chip.label}
+                <X size={13} className="text-white/70" />
+              </button>
+            ))}
+          </div>
+        )}
+
+        {filteredProducts.length > 0 ? (
+          <main className="grid grid-cols-2 gap-x-3 gap-y-4 px-4 pt-1">
+            {filteredProducts.map((product, index) => (
+              <div
+                key={product.id}
+                className="product-card fade-up"
+                style={{ animationDelay: `${Math.min(index * 35, 240)}ms` }}
+              >
+                <Link
+                  to={`/product/${encodeURIComponent(String(product.id))}`}
+                  className="block transition-transform duration-150 ease-out active:scale-[0.97]"
+                >
+                  <div className="overflow-hidden rounded-[18px] bg-white shadow-[0_1px_2px_rgba(0,0,0,0.04),0_10px_24px_-16px_rgba(0,0,0,0.28)] ring-1 ring-black/[0.04]">
+                    <div className="relative aspect-[3/4] overflow-hidden bg-zinc-100">
+                      <img
+                        src={product.cover_url}
+                        alt={product.brand || '商品图片'}
+                        loading="lazy"
+                        decoding="async"
+                        className="pointer-events-none h-full w-full object-cover"
+                      />
+                      {product.cover_url_2 && (
+                        <span className="absolute right-2 top-2 flex h-6 items-center gap-1 rounded-full bg-black/45 px-2 text-[10px] font-semibold text-white">
+                          <Images size={11} />
+                          2
+                        </span>
+                      )}
+                    </div>
+                    <div className="px-3 pb-3 pt-2.5">
+                      <p className="truncate text-[15px] font-semibold leading-snug text-zinc-900">
+                        {product.brand}
+                      </p>
+                      <p className="mt-1 truncate text-xs text-zinc-500">
+                        <span className="font-semibold text-zinc-700">{product.thickness}</span>
+                        <span className="mx-1 text-zinc-300">·</span>
+                        {getMaterialLabel(product.material)}
+                        {product.item_no && (
+                          <>
+                            <span className="mx-1 text-zinc-300">·</span>
+                            {product.item_no}
+                          </>
+                        )}
+                      </p>
+                    </div>
+                  </div>
+                </Link>
+              </div>
+            ))}
+          </main>
+        ) : products.length === 0 ? (
+          <div className="fade-up flex flex-col items-center px-8 pb-10 pt-20 text-center">
+            <div className="mb-5 flex h-16 w-16 items-center justify-center rounded-[22px] bg-white text-zinc-300 shadow-[0_8px_24px_-12px_rgba(0,0,0,0.2)] ring-1 ring-zinc-100">
+              <Sparkles size={26} />
+            </div>
+            <p className="text-[16px] font-semibold text-zinc-900">还没有收藏</p>
+            <p className="mt-1.5 text-[13px] leading-relaxed text-zinc-400">
+              点击下方的 + 按钮，添加第一件商品
+            </p>
+            <Link
+              to="/add"
+              className="mt-6 inline-flex h-10 items-center gap-1.5 rounded-full bg-zinc-900 px-5 text-sm font-semibold text-white transition-transform duration-150 active:scale-95"
+            >
+              <Plus size={16} strokeWidth={2.4} />
+              添加商品
+            </Link>
+          </div>
+        ) : (
+          <div className="fade-up flex flex-col items-center px-8 pb-10 pt-16 text-center">
+            <div className="mb-5 flex h-16 w-16 items-center justify-center rounded-[22px] bg-white text-zinc-300 shadow-[0_8px_24px_-12px_rgba(0,0,0,0.2)] ring-1 ring-zinc-100">
+              <SearchX size={26} />
+            </div>
+            <p className="text-[16px] font-semibold text-zinc-900">没有找到相关商品</p>
+            <p className="mt-1.5 text-[13px] leading-relaxed text-zinc-400">
+              换个关键词，或调整筛选条件试试
+            </p>
+            <button
+              type="button"
+              onClick={clearAll}
+              className="mt-6 inline-flex h-10 items-center rounded-full bg-white px-5 text-sm font-semibold text-zinc-800 ring-1 ring-zinc-200 transition-transform duration-150 active:scale-95"
+            >
+              清除搜索与筛选
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* Floating bottom dock */}
+      <div
+        className="pointer-events-none absolute inset-x-0 bottom-0 z-30 flex justify-center px-6"
+        style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 16px)' }}
+      >
+        <div className="gpu-layer pointer-events-auto grid h-16 w-[264px] grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center rounded-full bg-white px-2 shadow-[0_14px_36px_-10px_rgba(0,0,0,0.3),0_2px_6px_rgba(0,0,0,0.05)] ring-1 ring-black/[0.06]">
+          <button
+            type="button"
+            onClick={() => setFilterOpen(true)}
+            aria-label={activeFilterCount > 0 ? `筛选，已选择 ${activeFilterCount} 项` : '筛选'}
+            className="flex h-11 items-center gap-1.5 justify-self-start rounded-full pl-3 pr-2.5 text-sm font-semibold text-zinc-800 transition-[background-color,transform] duration-150 active:scale-95 active:bg-zinc-100"
+          >
+            <SlidersHorizontal size={17} strokeWidth={2.2} />
+            筛选
+            {activeFilterCount > 0 && (
+              <span className="flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-zinc-900 px-1 text-[11px] font-semibold leading-none text-white">
+                {activeFilterCount}
+              </span>
+            )}
+          </button>
+
+          <Link
+            to="/add"
+            aria-label="添加商品"
+            className="flex h-12 w-12 items-center justify-center rounded-full bg-zinc-900 text-white shadow-[0_8px_20px_-6px_rgba(0,0,0,0.55)] transition-transform duration-150 active:scale-90"
+          >
+            <Plus size={26} strokeWidth={2.4} />
+          </Link>
+
+          {hasActive ? (
+            <button
+              type="button"
+              onClick={clearAll}
+              aria-label="清除搜索与筛选"
+              className="flex h-11 w-11 items-center justify-center justify-self-end rounded-full text-zinc-500 transition-[background-color,transform] duration-150 active:scale-90 active:bg-zinc-100"
+            >
+              <RotateCcw size={17} strokeWidth={2.2} />
+            </button>
+          ) : (
+            <span aria-hidden className="h-11 w-11 justify-self-end" />
+          )}
+        </div>
+      </div>
+
+      <FilterDrawer
+        open={filterOpen}
+        onOpenChange={setFilterOpen}
+        value={activeFilters}
+        onApply={setActiveFilters}
+        countFor={countFor}
+      />
+
+      <BottomSheet
+        open={moreOpen}
+        onOpenChange={setMoreOpen}
+        title="更多"
+        description={`当前共收藏 ${products.length} 件商品`}
+      >
+        <div className="space-y-1 pb-1">
+          <SheetRow
+            icon={<Upload size={18} />}
+            title="导出备份"
+            subtitle="把全部商品导出为 JSON 文件"
+            onClick={() => void handleExport()}
+          />
+          <SheetRow
+            icon={<Download size={18} />}
+            title="导入备份"
+            subtitle="从备份文件恢复，将覆盖当前数据"
+            onClick={() => void handleImportClick()}
+          />
+          <SheetRow
+            icon={<RefreshCw size={18} className={isCheckingUpdate ? 'animate-spin' : ''} />}
+            title={isCheckingUpdate ? '正在检查更新…' : '检查更新'}
+            subtitle="从 GitHub Release 获取最新版本"
+            disabled={isCheckingUpdate || !!updateProgress}
+            onClick={() => void handleUpdate()}
+          />
+        </div>
+        <p className="pt-3 text-center text-xs text-zinc-400">袜哈哈 · v{appVersion}</p>
+      </BottomSheet>
 
       <AnimatePresence>
         {updateProgress && (
@@ -268,42 +544,51 @@ export default function Home({ direction }: { direction: 'forward' | 'backward' 
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[70] flex items-center justify-center bg-black/35 px-6"
+            className="fixed inset-0 z-[70] flex items-center justify-center bg-black/45 px-6"
           >
             <motion.div
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: 8 }}
-              transition={{ duration: 0.18, ease: [0.22, 0.61, 0.36, 1] }}
-              className="w-full max-w-sm rounded-3xl bg-white p-5 shadow-2xl gpu-layer"
+              initial={{ opacity: 0, y: 12, scale: 0.98 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 8, scale: 0.98 }}
+              transition={{ duration: 0.2, ease: [0.22, 0.61, 0.36, 1] }}
+              className="gpu-layer w-full max-w-sm rounded-[28px] bg-white p-6 shadow-2xl"
             >
-              <div className="mb-1 text-base font-semibold text-gray-900">
-                {updateProgress.stage === 'installing' ? '准备安装更新' : '正在下载更新'}
-              </div>
-              <div className="mb-4 text-sm text-gray-500">
-                {updateTargetVersion ? `新版本 v${updateTargetVersion}` : '正在获取安装包'}
+              <div className="flex items-start justify-between gap-4">
+                <div className="min-w-0">
+                  <div className="text-[17px] font-bold text-zinc-900">
+                    {updateProgress.stage === 'installing' ? '准备安装更新' : '正在下载更新'}
+                  </div>
+                  <div className="mt-0.5 truncate text-[13px] text-zinc-500">
+                    {updateTargetVersion ? `新版本 v${updateTargetVersion}` : '正在获取安装包'}
+                  </div>
+                </div>
+                {!updateIndeterminate && updateProgress.stage !== 'installing' && (
+                  <span className="shrink-0 text-[22px] font-bold tabular-nums leading-none text-zinc-900">
+                    {updatePercent}%
+                  </span>
+                )}
               </div>
 
-              <div className="mb-2 h-2.5 overflow-hidden rounded-full bg-gray-100">
-                {updateProgress.indeterminate || updateProgress.percent < 0 ? (
-                  <div className="h-full w-1/3 animate-pulse rounded-full bg-blue-500" />
+              <div className="mt-5 h-2 overflow-hidden rounded-full bg-zinc-100">
+                {updateIndeterminate ? (
+                  <div className="indeterminate-bar h-full w-1/3 rounded-full bg-zinc-900" />
                 ) : (
                   <div
-                    className="h-full rounded-full bg-blue-500 transition-[width] duration-200 ease-out"
-                    style={{ width: `${Math.max(0, Math.min(100, updateProgress.percent))}%` }}
+                    className="h-full rounded-full bg-zinc-900 transition-[width] duration-200 ease-out"
+                    style={{ width: `${updatePercent}%` }}
                   />
                 )}
               </div>
 
-              <div className="flex items-center justify-between text-xs text-gray-500">
+              <div className="mt-3 flex items-center justify-between gap-3 text-xs text-zinc-500">
                 <span>
                   {updateProgress.stage === 'installing'
-                    ? '下载完成，正在打开安装器'
-                    : updateProgress.indeterminate || updateProgress.percent < 0
-                      ? '正在下载安装包...'
-                      : `已下载 ${Math.max(0, Math.min(100, updateProgress.percent))}%`}
+                    ? '下载完成，正在打开系统安装器'
+                    : updateIndeterminate
+                      ? '正在下载安装包…'
+                      : '下载中，请保持应用在前台'}
                 </span>
-                <span>
+                <span className="shrink-0 tabular-nums">
                   {updateProgress.totalBytes > 0
                     ? `${formatBytes(updateProgress.downloadedBytes)} / ${formatBytes(updateProgress.totalBytes)}`
                     : formatBytes(updateProgress.downloadedBytes)}
@@ -313,79 +598,6 @@ export default function Home({ direction }: { direction: 'forward' | 'backward' 
           </motion.div>
         )}
       </AnimatePresence>
-
-      <AnimatePresence>
-        {showMenu && (
-          <motion.button
-            type="button"
-            aria-label="关闭更多操作"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.18 }}
-            className="fixed inset-0 z-40 bg-black/5"
-            onClick={() => setShowMenu(false)}
-          />
-        )}
-      </AnimatePresence>
-
-      <div
-        className="scroll-area bg-gray-50 absolute inset-0 overflow-y-auto"
-        style={{ paddingTop: 'calc(max(env(safe-area-inset-top), 35px) + 60px)', paddingBottom: '120px' }}
-      >
-        <main className="relative p-4 grid grid-cols-2 md:grid-cols-4 gap-4">
-          {filteredProducts.map((product) => (
-            <div key={product.id} className="product-card">
-              <Link
-                to={`/product/${encodeURIComponent(String(product.id))}`}
-                className="block active:scale-[0.99] transition-transform duration-150"
-              >
-                <div className="bg-white rounded-xl shadow-sm overflow-hidden aspect-[3/4] relative gpu-layer">
-                  <img
-                    src={product.cover_url}
-                    alt={product.brand || 'Product'}
-                    loading="lazy"
-                    decoding="async"
-                    className="w-full h-full object-cover pointer-events-none"
-                  />
-                  <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/70 via-black/25 to-transparent p-2.5 pt-10">
-                    <p className="text-white text-xs font-semibold">{product.brand}</p>
-                    {product.item_no && (
-                      <p className="text-white/90 text-[10px] font-medium">货号: {product.item_no}</p>
-                    )}
-                    <p className="text-white/80 text-[10px]">{product.thickness} • {getMaterialLabel(product.material)}</p>
-                  </div>
-                </div>
-              </Link>
-            </div>
-          ))}
-
-          {filteredProducts.length === 0 && (
-            <div className="col-span-full text-center text-gray-400 py-10">
-              {products.length === 0 ? '暂无商品，点击 + 添加' : '没有符合筛选条件的商品'}
-            </div>
-          )}
-        </main>
-      </div>
-
-      <div
-        className="fixed bottom-0 left-0 right-0 bg-white shadow-[0_-4px_16px_rgba(0,0,0,0.06)] z-30 flex items-start justify-center pt-3 gpu-layer"
-        style={{ height: 'calc(5rem + env(safe-area-inset-bottom))', paddingBottom: 'env(safe-area-inset-bottom)' }}
-      >
-        <div className="absolute inset-0 z-0">
-          <FilterDrawer onApply={handleApplyFilters} />
-        </div>
-
-        <Link
-          to="/add"
-          aria-label="添加商品"
-          className="relative z-10 rounded-full active:scale-95 transition-transform duration-150"
-        >
-          <span className="w-14 h-14 rounded-full flex items-center justify-center bg-black text-white shadow-lg shadow-black/20">
-            <Plus size={32} strokeWidth={2} />
-          </span>
-        </Link>
-      </div>
     </motion.div>
   );
 }
