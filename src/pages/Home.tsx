@@ -99,7 +99,7 @@ function Home({ active }: { active: boolean }) {
   const [isCheckingUpdate, setIsCheckingUpdate] = useState(false);
   const [updateProgress, setUpdateProgress] = useState<AppUpdateProgress | null>(null);
   const [updateTargetVersion, setUpdateTargetVersion] = useState<string | null>(null);
-  const [appVersion, setAppVersion] = useState('1.3.5');
+  const [appVersion, setAppVersion] = useState(__APP_VERSION__);
 
   // Home sits underneath the detail/edit pages; make it inert while covered.
   useEffect(() => {
