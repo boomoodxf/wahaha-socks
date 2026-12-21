@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import {
   ChevronRight,
   Download,
+  ImageOff,
   Images,
   MoreHorizontal,
   Plus,
@@ -17,18 +18,21 @@ import {
 import { motion, AnimatePresence } from 'framer-motion';
 import { FilterDrawer } from '@/features/home/FilterDrawer';
 import { FilterState } from '@/types';
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useProductStore } from '@/store/useProductStore';
 import { Filesystem, Directory } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
 import { App as CapacitorApp } from '@capacitor/app';
 import { FilePicker } from '@capawesome/capacitor-file-picker';
-import { pageTransition, pageVariants } from '@/lib/pageTransition';
+import { pageTransition } from '@/lib/pageTransition';
 import { checkForAppUpdate, installLatestApk, type AppUpdateProgress } from '@/lib/appUpdate';
 import { decodeBase64ToUtf8, encodeUtf8ToBase64, repairBackupValue } from '@/lib/backupCodec';
 import { BottomSheet } from '@/components/BottomSheet';
 import { confirmAction } from '@/lib/confirm';
 import { toast } from '@/lib/toast';
+import { cn } from '@/lib/utils';
+import { useHideCardImages } from '@/hooks/useHideCardImages';
+import { consumeHomeScrollReset } from '@/lib/homeScroll';
 import {
   countActiveFilters,
   describeFilters,
@@ -81,10 +85,13 @@ function SheetRow({
   );
 }
 
-export default function Home({ direction }: { direction: 'forward' | 'backward' }) {
+function Home({ active }: { active: boolean }) {
   const products = useProductStore((state) => state.products);
   const setProducts = useProductStore((state) => state.setProducts);
 
+  const rootRef = useRef<HTMLDivElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const [hideImages, setHideImages] = useHideCardImages();
   const [activeFilters, setActiveFilters] = useState<FilterState>(emptyFilters);
   const [query, setQuery] = useState('');
   const [filterOpen, setFilterOpen] = useState(false);
@@ -93,6 +100,21 @@ export default function Home({ direction }: { direction: 'forward' | 'backward' 
   const [updateProgress, setUpdateProgress] = useState<AppUpdateProgress | null>(null);
   const [updateTargetVersion, setUpdateTargetVersion] = useState<string | null>(null);
   const [appVersion, setAppVersion] = useState('1.3.5');
+
+  // Home sits underneath the detail/edit pages; make it inert while covered.
+  useEffect(() => {
+    const el = rootRef.current;
+    if (!el) return;
+    el.toggleAttribute('inert', !active);
+  }, [active]);
+
+  // Adding a product prepends it to the grid, so show the top on the way back.
+  useEffect(() => {
+    if (!active) return;
+    if (consumeHomeScrollReset()) {
+      scrollRef.current?.scrollTo({ top: 0 });
+    }
+  }, [active]);
 
   useEffect(() => {
     void CapacitorApp.getInfo()
@@ -283,13 +305,13 @@ export default function Home({ direction }: { direction: 'forward' | 'backward' 
 
   return (
     <motion.div
-      className="page-shell flex flex-col bg-[#fafafa]"
-      custom={direction}
-      variants={pageVariants}
-      initial="enter"
-      animate="center"
-      exit="exit"
+      ref={rootRef}
+      className={cn('page-shell flex flex-col bg-[#fafafa]', !active && 'pointer-events-none')}
+      style={{ zIndex: 1 }}
+      initial={false}
+      animate={{ x: active ? '0%' : '-18%' }}
       transition={pageTransition}
+      aria-hidden={active ? undefined : true}
     >
       <header
         className="relative z-20 shrink-0 bg-[#fafafa] px-4"
@@ -304,18 +326,39 @@ export default function Home({ direction }: { direction: 'forward' | 'backward' 
               </span>
             )}
           </div>
-          <button
-            type="button"
-            aria-label="更多操作"
-            onClick={() => setMoreOpen(true)}
-            className="-mr-2 flex h-10 w-10 items-center justify-center rounded-full text-zinc-800 transition-[background-color,transform] duration-150 active:scale-90 active:bg-zinc-200/70"
-          >
-            <MoreHorizontal size={24} />
-          </button>
+          <div className="flex shrink-0 items-center gap-1">
+            {products.length > 0 && (
+              <button
+                type="button"
+                role="switch"
+                aria-checked={hideImages}
+                aria-label="无图模式"
+                onClick={() => setHideImages(!hideImages)}
+                className={cn(
+                  'flex h-9 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-semibold transition-[background-color,color,transform] duration-150 active:scale-95',
+                  hideImages
+                    ? 'bg-zinc-900 text-white'
+                    : 'bg-white text-zinc-600 ring-1 ring-zinc-200/90',
+                )}
+              >
+                <ImageOff size={15} strokeWidth={2.2} />
+                无图
+              </button>
+            )}
+            <button
+              type="button"
+              aria-label="更多操作"
+              onClick={() => setMoreOpen(true)}
+              className="-mr-2 flex h-10 w-10 items-center justify-center rounded-full text-zinc-800 transition-[background-color,transform] duration-150 active:scale-90 active:bg-zinc-200/70"
+            >
+              <MoreHorizontal size={24} />
+            </button>
+          </div>
         </div>
       </header>
 
       <div
+        ref={scrollRef}
         className="scroll-area relative min-h-0 flex-1 overflow-y-auto"
         style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 112px)' }}
       >
@@ -383,37 +426,57 @@ export default function Home({ direction }: { direction: 'forward' | 'backward' 
                   className="block transition-transform duration-150 ease-out active:scale-[0.97]"
                 >
                   <div className="overflow-hidden rounded-[18px] bg-white shadow-[0_1px_2px_rgba(0,0,0,0.04),0_10px_24px_-16px_rgba(0,0,0,0.28)] ring-1 ring-black/[0.04]">
-                    <div className="relative aspect-[3/4] overflow-hidden bg-zinc-100">
-                      <img
-                        src={product.cover_url}
-                        alt={product.brand || '商品图片'}
-                        loading="lazy"
-                        decoding="async"
-                        className="pointer-events-none h-full w-full object-cover"
-                      />
-                      {product.cover_url_2 && (
-                        <span className="absolute right-2 top-2 flex h-6 items-center gap-1 rounded-full bg-black/45 px-2 text-[10px] font-semibold text-white">
-                          <Images size={11} />
-                          2
-                        </span>
-                      )}
-                    </div>
-                    <div className="px-3 pb-3 pt-2.5">
-                      <p className="truncate text-[15px] font-semibold leading-snug text-zinc-900">
-                        {product.brand}
-                      </p>
-                      <p className="mt-1 truncate text-xs text-zinc-500">
-                        <span className="font-semibold text-zinc-700">{product.thickness}</span>
-                        <span className="mx-1 text-zinc-300">·</span>
-                        {getMaterialLabel(product.material)}
-                        {product.item_no && (
-                          <>
+                    {!hideImages ? (
+                      <>
+                        <div className="relative aspect-[3/4] overflow-hidden bg-zinc-100">
+                          <img
+                            src={product.cover_url}
+                            alt={product.brand || '商品图片'}
+                            loading="lazy"
+                            decoding="async"
+                            className="pointer-events-none h-full w-full object-cover"
+                          />
+                          {product.cover_url_2 && (
+                            <span className="absolute right-2 top-2 flex h-6 items-center gap-1 rounded-full bg-black/45 px-2 text-[10px] font-semibold text-white">
+                              <Images size={11} />
+                              2
+                            </span>
+                          )}
+                        </div>
+                        <div className="px-3 pb-3 pt-2.5">
+                          <p className="truncate text-[15px] font-semibold leading-snug text-zinc-900">
+                            {product.brand}
+                          </p>
+                          <p className="mt-1 truncate text-xs text-zinc-500">
+                            <span className="font-semibold text-zinc-700">{product.thickness}</span>
                             <span className="mx-1 text-zinc-300">·</span>
-                            {product.item_no}
-                          </>
+                            {getMaterialLabel(product.material)}
+                            {product.item_no && (
+                              <>
+                                <span className="mx-1 text-zinc-300">·</span>
+                                {product.item_no}
+                              </>
+                            )}
+                          </p>
+                        </div>
+                      </>
+                    ) : (
+                      <div className="px-3.5 py-3">
+                        <p className="truncate text-[15px] font-semibold leading-snug text-zinc-900">
+                          {product.brand}
+                        </p>
+                        <p className="mt-1 truncate text-xs text-zinc-500">
+                          <span className="font-semibold text-zinc-700">{product.thickness}</span>
+                          <span className="mx-1 text-zinc-300">·</span>
+                          {getMaterialLabel(product.material)}
+                        </p>
+                        {product.item_no && (
+                          <p className="mt-1.5 truncate text-[11px] tabular-nums text-zinc-400">
+                            货号 {product.item_no}
+                          </p>
                         )}
-                      </p>
-                    </div>
+                      </div>
+                    )}
                   </div>
                 </Link>
               </div>
@@ -601,3 +664,5 @@ export default function Home({ direction }: { direction: 'forward' | 'backward' 
     </motion.div>
   );
 }
+
+export default memo(Home);

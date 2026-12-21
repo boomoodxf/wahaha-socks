@@ -24,6 +24,7 @@ function AnimatedRoutes() {
 
   const prevPath = prevLocationRef.current;
   const currentPath = location.pathname;
+  const isHome = currentPath === '/';
   const direction: PageDirection = getPageLevel(currentPath) > getPageLevel(prevPath)
     ? 'forward'
     : 'backward';
@@ -50,13 +51,17 @@ function AnimatedRoutes() {
 
   return (
     <div className="app-viewport">
+      {/* Home stays mounted as the bottom layer. Navigating to a detail/edit page only
+          slides it aside, so returning keeps the exact scroll position and list state. */}
+      <Home active={isHome} />
       <AnimatePresence initial={false} mode="sync" custom={direction}>
-        <Routes location={location} key={location.pathname}>
-          <Route path="/" element={<Home direction={direction} />} />
-          <Route path="/add" element={<AddProduct direction={direction} />} />
-          <Route path="/edit/:id" element={<AddProduct direction={direction} />} />
-          <Route path="/product/:id" element={<ProductDetail direction={direction} />} />
-        </Routes>
+        {!isHome && (
+          <Routes location={location} key={location.pathname}>
+            <Route path="/add" element={<AddProduct direction={direction} />} />
+            <Route path="/edit/:id" element={<AddProduct direction={direction} />} />
+            <Route path="/product/:id" element={<ProductDetail direction={direction} />} />
+          </Routes>
+        )}
       </AnimatePresence>
     </div>
   );

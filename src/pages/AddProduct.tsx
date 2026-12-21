@@ -13,6 +13,7 @@ import { FilePicker } from '@capawesome/capacitor-file-picker';
 import { pageTransition, pageVariants } from '@/lib/pageTransition';
 import { cn } from '@/lib/utils';
 import { toast } from '@/lib/toast';
+import { requestHomeScrollReset } from '@/lib/homeScroll';
 
 const MAX_IMAGES = 2;
 const EASE: [number, number, number, number] = [0.22, 0.61, 0.36, 1];
@@ -280,6 +281,7 @@ export default function AddProduct({ direction }: { direction: 'forward' | 'back
         toast('已保存修改');
       } else {
         addProduct(productData);
+        requestHomeScrollReset();
         navigate('/', { replace: true });
         toast('商品已添加');
       }
