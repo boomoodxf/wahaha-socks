@@ -65,9 +65,10 @@ ANDROID_KEY_ALIAS
 ANDROID_KEY_PASSWORD
 ```
 
-## 后端
+## 数据存储
 
-应用使用 Supabase 数据库和 Storage 保存商品数据及图片。运行前请配置 `.env` 中的 `VITE_SUPABASE_URL` 和 `VITE_SUPABASE_ANON_KEY`。
+应用完全离线运行，商品数据、无图模式开关等保存在设备本地，不依赖后端或网络配置。
+数据可通过首页「更多 → 导出备份 / 导入备份」进行迁移与恢复。
 
 ## 开源协议
 
