@@ -6,7 +6,7 @@
 
 本项目只发布 Android App。项目中的 React/Vite 代码是 Android Capacitor WebView 的应用资源，不作为独立网页平台发布。
 
-当前版本：**1.3.11**
+当前版本：**1.3.12**
 
 ## 开发与构建
 
