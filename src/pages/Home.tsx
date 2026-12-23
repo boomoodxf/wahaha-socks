@@ -351,34 +351,24 @@ function Home({ active }: { active: boolean }) {
               </span>
             )}
           </div>
-          <div className="flex shrink-0 items-center gap-1.5">
-            {products.length > 0 && (
-              <button
-                type="button"
-                role="switch"
-                aria-checked={hideImages}
-                aria-label="无图模式"
-                onClick={() => setHideImages(!hideImages)}
-                className={cn(
-                  'miuix-press flex h-9 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-semibold',
-                  hideImages
-                    ? 'bg-brand text-white shadow-[0_4px_12px_-4px_rgba(52,130,255,0.6)]'
-                    : 'bg-surface text-ink-2 border border-black/[0.06]',
-                )}
-              >
-                <ImageOff size={15} strokeWidth={2.2} />
-                无图
-              </button>
-            )}
+          {products.length > 0 && (
             <button
               type="button"
-              aria-label="更多操作"
-              onClick={() => setMoreOpen(true)}
-              className="miuix-icon-btn -mr-2 h-10 w-10"
+              role="switch"
+              aria-checked={hideImages}
+              aria-label="无图模式"
+              onClick={() => setHideImages(!hideImages)}
+              className={cn(
+                'miuix-press flex h-10 items-center gap-1.5 rounded-full px-4 text-[13px] font-semibold',
+                hideImages
+                  ? 'bg-brand text-white shadow-[0_4px_12px_-4px_rgba(52,130,255,0.6)]'
+                  : 'bg-surface text-ink-2 border border-black/[0.06]',
+              )}
             >
-              <MoreHorizontal size={24} />
+              <ImageOff size={15} strokeWidth={2.2} />
+              无图
             </button>
-          </div>
+          )}
         </div>
       </header>
 
@@ -582,18 +572,26 @@ function Home({ active }: { active: boolean }) {
             <Plus size={26} strokeWidth={2.4} />
           </Link>
 
-          {hasActive ? (
+          <div className="flex items-center gap-0.5 justify-self-end">
+            {hasActive && (
+              <button
+                type="button"
+                onClick={clearAll}
+                aria-label="清除搜索与筛选"
+                className="miuix-icon-btn flex h-10 w-10 items-center justify-center text-ink-2"
+              >
+                <RotateCcw size={17} strokeWidth={2.2} />
+              </button>
+            )}
             <button
               type="button"
-              onClick={clearAll}
-              aria-label="清除搜索与筛选"
-              className="miuix-icon-btn flex h-11 w-11 items-center justify-center justify-self-end text-ink-2"
+              onClick={() => setMoreOpen(true)}
+              aria-label="更多操作"
+              className="miuix-icon-btn flex h-10 w-10 items-center justify-center text-ink"
             >
-              <RotateCcw size={17} strokeWidth={2.2} />
+              <MoreHorizontal size={22} />
             </button>
-          ) : (
-            <span aria-hidden className="h-11 w-11 justify-self-end" />
-          )}
+          </div>
         </div>
       </div>
 
