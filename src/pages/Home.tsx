@@ -71,16 +71,16 @@ function SheetRow({
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className="flex w-full items-center gap-3.5 rounded-2xl px-2 py-3 text-left transition-[background-color,transform] duration-150 active:scale-[0.985] active:bg-zinc-100 disabled:opacity-60"
+      className="miuix-row"
     >
-      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-zinc-100 text-zinc-700">
+      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-brand-soft text-brand">
         {icon}
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block text-[15px] font-semibold text-zinc-900">{title}</span>
-        <span className="mt-0.5 block truncate text-xs text-zinc-500">{subtitle}</span>
+        <span className="block text-[15px] font-semibold text-ink">{title}</span>
+        <span className="mt-0.5 block truncate text-xs text-ink-2">{subtitle}</span>
       </span>
-      <ChevronRight size={18} className="shrink-0 text-zinc-300" />
+      <ChevronRight size={18} className="shrink-0 text-ink-3" />
     </button>
   );
 }
@@ -88,10 +88,10 @@ function SheetRow({
 function StockBadge({ stock }: { stock: number }) {
   const tone =
     stock === 0
-      ? 'bg-red-50 text-red-500'
+      ? 'bg-danger/10 text-danger'
       : stock <= 3
         ? 'bg-amber-50 text-amber-600'
-        : 'bg-zinc-100 text-zinc-600';
+        : 'bg-surface-2 text-ink-2';
 
   return (
     <span
@@ -331,7 +331,7 @@ function Home({ active }: { active: boolean }) {
   return (
     <motion.div
       ref={rootRef}
-      className={cn('page-shell flex flex-col bg-[#fafafa]', !active && 'pointer-events-none')}
+      className={cn('page-shell flex flex-col bg-canvas', !active && 'pointer-events-none')}
       style={{ zIndex: 1 }}
       initial={false}
       animate={{ x: active ? '0%' : '-18%' }}
@@ -339,19 +339,19 @@ function Home({ active }: { active: boolean }) {
       aria-hidden={active ? undefined : true}
     >
       <header
-        className="relative z-20 shrink-0 bg-[#fafafa] px-4"
+        className="relative z-20 shrink-0 bg-canvas px-4"
         style={{ paddingTop: 'max(env(safe-area-inset-top), 35px)' }}
       >
         <div className="flex h-14 items-center justify-between">
           <div className="flex min-w-0 items-baseline gap-2">
-            <h1 className="text-[22px] font-bold tracking-tight text-zinc-900">袜哈哈</h1>
+            <h1 className="text-[23px] font-bold tracking-tight text-ink">袜哈哈</h1>
             {products.length > 0 && (
-              <span className="text-xs font-medium tabular-nums text-zinc-400">
+              <span className="text-xs font-medium tabular-nums text-ink-3">
                 {hasActive ? `${filteredProducts.length} / ${products.length}` : `${products.length} 件`}
               </span>
             )}
           </div>
-          <div className="flex shrink-0 items-center gap-1">
+          <div className="flex shrink-0 items-center gap-1.5">
             {products.length > 0 && (
               <button
                 type="button"
@@ -360,10 +360,10 @@ function Home({ active }: { active: boolean }) {
                 aria-label="无图模式"
                 onClick={() => setHideImages(!hideImages)}
                 className={cn(
-                  'flex h-9 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-semibold transition-[background-color,color,transform] duration-150 active:scale-95',
+                  'miuix-press flex h-9 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-semibold',
                   hideImages
-                    ? 'bg-zinc-900 text-white'
-                    : 'bg-white text-zinc-600 ring-1 ring-zinc-200/90',
+                    ? 'bg-brand text-white shadow-[0_4px_12px_-4px_rgba(52,130,255,0.6)]'
+                    : 'bg-surface text-ink-2 border border-black/[0.06]',
                 )}
               >
                 <ImageOff size={15} strokeWidth={2.2} />
@@ -374,7 +374,7 @@ function Home({ active }: { active: boolean }) {
               type="button"
               aria-label="更多操作"
               onClick={() => setMoreOpen(true)}
-              className="-mr-2 flex h-10 w-10 items-center justify-center rounded-full text-zinc-800 transition-[background-color,transform] duration-150 active:scale-90 active:bg-zinc-200/70"
+              className="miuix-icon-btn -mr-2 h-10 w-10"
             >
               <MoreHorizontal size={24} />
             </button>
@@ -392,7 +392,7 @@ function Home({ active }: { active: boolean }) {
             <div className="relative">
               <Search
                 size={18}
-                className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-400"
+                className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-3"
               />
               <input
                 value={query}
@@ -405,14 +405,14 @@ function Home({ active }: { active: boolean }) {
                 spellCheck={false}
                 aria-label="搜索商品"
                 placeholder="搜索品牌、货号、备注"
-                className="h-11 w-full rounded-full border border-transparent bg-white pl-10 pr-10 text-[15px] text-zinc-900 shadow-[0_1px_2px_rgba(0,0,0,0.04)] outline-none ring-1 ring-zinc-200/70 transition-[box-shadow,border-color] duration-150 placeholder:text-zinc-400 focus:border-zinc-900 focus:ring-1 focus:ring-zinc-900"
+                className="miuix-input h-11 rounded-control pl-10 pr-10 text-[15px]"
               />
               {query.length > 0 && (
                 <button
                   type="button"
                   aria-label="清空搜索"
                   onClick={() => setQuery('')}
-                  className="absolute right-1.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full text-zinc-400 transition-transform duration-150 active:scale-90 active:bg-zinc-100"
+                  className="miuix-icon-btn absolute right-1.5 top-1/2 h-8 w-8 -translate-y-1/2 text-ink-3"
                 >
                   <X size={16} />
                 </button>
@@ -429,10 +429,10 @@ function Home({ active }: { active: boolean }) {
                 type="button"
                 onClick={() => removeChip(chip.key, chip.value)}
                 aria-label={`移除筛选 ${chip.label}`}
-                className="flex h-8 items-center gap-1 rounded-full bg-zinc-900 pl-3 pr-2 text-xs font-medium text-white transition-transform duration-150 active:scale-95"
+                className="miuix-press flex h-8 items-center gap-1 rounded-full bg-brand-soft pl-3 pr-2 text-xs font-semibold text-brand-dark"
               >
                 {chip.label}
-                <X size={13} className="text-white/70" />
+                <X size={13} className="text-brand/60" />
               </button>
             ))}
           </div>
@@ -450,12 +450,12 @@ function Home({ active }: { active: boolean }) {
               >
                 <Link
                   to={`/product/${encodeURIComponent(String(product.id))}`}
-                  className="block transition-transform duration-150 ease-out active:scale-[0.97]"
+                  className="miuix-press block"
                 >
-                  <div className="overflow-hidden rounded-[18px] bg-white shadow-[0_1px_2px_rgba(0,0,0,0.04),0_10px_24px_-16px_rgba(0,0,0,0.28)] ring-1 ring-black/[0.04]">
+                  <div className="miuix-card overflow-hidden">
                     {!hideImages ? (
                       <>
-                        <div className="relative aspect-[3/4] overflow-hidden bg-zinc-100">
+                        <div className="relative aspect-[3/4] overflow-hidden bg-surface-2">
                           <img
                             src={product.cover_url}
                             alt={product.brand || '商品图片'}
@@ -464,7 +464,7 @@ function Home({ active }: { active: boolean }) {
                             className="pointer-events-none h-full w-full object-cover"
                           />
                           {product.cover_url_2 && (
-                            <span className="absolute right-2 top-2 flex h-6 items-center gap-1 rounded-full bg-black/45 px-2 text-[10px] font-semibold text-white">
+                            <span className="absolute right-2 top-2 flex h-6 items-center gap-1 rounded-full bg-ink/45 px-2 text-[10px] font-semibold text-white">
                               <Images size={11} />
                               2
                             </span>
@@ -472,18 +472,18 @@ function Home({ active }: { active: boolean }) {
                         </div>
                         <div className="px-3 pb-3 pt-2.5">
                           <div className="flex items-center justify-between gap-1.5">
-                            <p className="min-w-0 truncate text-[15px] font-semibold leading-snug text-zinc-900">
+                            <p className="min-w-0 truncate text-[15px] font-semibold leading-snug text-ink">
                               {product.brand}
                             </p>
                             <StockBadge stock={stock} />
                           </div>
-                          <p className="mt-1 truncate text-xs text-zinc-500">
-                            <span className="font-semibold text-zinc-700">{product.thickness}</span>
-                            <span className="mx-1 text-zinc-300">·</span>
+                          <p className="mt-1 truncate text-xs text-ink-2">
+                            <span className="font-semibold text-brand-dark">{product.thickness}</span>
+                            <span className="mx-1 text-ink-3">·</span>
                             {getMaterialLabel(product.material)}
                             {product.item_no && (
                               <>
-                                <span className="mx-1 text-zinc-300">·</span>
+                                <span className="mx-1 text-ink-3">·</span>
                                 {product.item_no}
                               </>
                             )}
@@ -493,18 +493,18 @@ function Home({ active }: { active: boolean }) {
                     ) : (
                       <div className="px-3.5 py-3">
                         <div className="flex items-center justify-between gap-1.5">
-                          <p className="min-w-0 truncate text-[15px] font-semibold leading-snug text-zinc-900">
+                          <p className="min-w-0 truncate text-[15px] font-semibold leading-snug text-ink">
                             {product.brand}
                           </p>
                           <StockBadge stock={stock} />
                         </div>
-                        <p className="mt-1 truncate text-xs text-zinc-500">
-                          <span className="font-semibold text-zinc-700">{product.thickness}</span>
-                          <span className="mx-1 text-zinc-300">·</span>
+                        <p className="mt-1 truncate text-xs text-ink-2">
+                          <span className="font-semibold text-brand-dark">{product.thickness}</span>
+                          <span className="mx-1 text-ink-3">·</span>
                           {getMaterialLabel(product.material)}
                         </p>
                         {product.item_no && (
-                          <p className="mt-1.5 truncate text-[11px] tabular-nums text-zinc-400">
+                          <p className="mt-1.5 truncate text-[11px] tabular-nums text-ink-3">
                             货号 {product.item_no}
                           </p>
                         )}
@@ -518,16 +518,16 @@ function Home({ active }: { active: boolean }) {
           </main>
         ) : products.length === 0 ? (
           <div className="fade-up flex flex-col items-center px-8 pb-10 pt-20 text-center">
-            <div className="mb-5 flex h-16 w-16 items-center justify-center rounded-[22px] bg-white text-zinc-300 shadow-[0_8px_24px_-12px_rgba(0,0,0,0.2)] ring-1 ring-zinc-100">
+            <div className="miuix-card mb-5 flex h-16 w-16 items-center justify-center rounded-card text-brand">
               <Sparkles size={26} />
             </div>
-            <p className="text-[16px] font-semibold text-zinc-900">还没有收藏</p>
-            <p className="mt-1.5 text-[13px] leading-relaxed text-zinc-400">
+            <p className="text-[16px] font-semibold text-ink">还没有收藏</p>
+            <p className="mt-1.5 text-[13px] leading-relaxed text-ink-3">
               点击下方的 + 按钮，添加第一件商品
             </p>
             <Link
               to="/add"
-              className="mt-6 inline-flex h-10 items-center gap-1.5 rounded-full bg-zinc-900 px-5 text-sm font-semibold text-white transition-transform duration-150 active:scale-95"
+              className="miuix-btn-primary mt-6 h-11 gap-1.5 rounded-full px-5 text-sm"
             >
               <Plus size={16} strokeWidth={2.4} />
               添加商品
@@ -535,17 +535,17 @@ function Home({ active }: { active: boolean }) {
           </div>
         ) : (
           <div className="fade-up flex flex-col items-center px-8 pb-10 pt-16 text-center">
-            <div className="mb-5 flex h-16 w-16 items-center justify-center rounded-[22px] bg-white text-zinc-300 shadow-[0_8px_24px_-12px_rgba(0,0,0,0.2)] ring-1 ring-zinc-100">
+            <div className="miuix-card mb-5 flex h-16 w-16 items-center justify-center rounded-card text-ink-3">
               <SearchX size={26} />
             </div>
-            <p className="text-[16px] font-semibold text-zinc-900">没有找到相关商品</p>
-            <p className="mt-1.5 text-[13px] leading-relaxed text-zinc-400">
+            <p className="text-[16px] font-semibold text-ink">没有找到相关商品</p>
+            <p className="mt-1.5 text-[13px] leading-relaxed text-ink-3">
               换个关键词，或调整筛选条件试试
             </p>
             <button
               type="button"
               onClick={clearAll}
-              className="mt-6 inline-flex h-10 items-center rounded-full bg-white px-5 text-sm font-semibold text-zinc-800 ring-1 ring-zinc-200 transition-transform duration-150 active:scale-95"
+              className="miuix-btn-soft mt-6 h-11 rounded-full px-5 text-sm"
             >
               清除搜索与筛选
             </button>
@@ -558,17 +558,17 @@ function Home({ active }: { active: boolean }) {
         className="pointer-events-none absolute inset-x-0 bottom-0 z-30 flex justify-center px-6"
         style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 16px)' }}
       >
-        <div className="gpu-layer pointer-events-auto grid h-16 w-[264px] grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center rounded-full bg-white px-2 shadow-[0_14px_36px_-10px_rgba(0,0,0,0.3),0_2px_6px_rgba(0,0,0,0.05)] ring-1 ring-black/[0.06]">
+        <div className="gpu-layer pointer-events-auto grid h-16 w-[264px] grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center rounded-full bg-surface px-2 shadow-miuix-dock border border-black/[0.06]">
           <button
             type="button"
             onClick={() => setFilterOpen(true)}
             aria-label={activeFilterCount > 0 ? `筛选，已选择 ${activeFilterCount} 项` : '筛选'}
-            className="flex h-11 items-center gap-1.5 justify-self-start rounded-full pl-3 pr-2.5 text-sm font-semibold text-zinc-800 transition-[background-color,transform] duration-150 active:scale-95 active:bg-zinc-100"
+            className="miuix-press flex h-11 items-center gap-1.5 justify-self-start rounded-full pl-3 pr-2.5 text-sm font-semibold text-ink active:bg-surface-2"
           >
-            <SlidersHorizontal size={17} strokeWidth={2.2} />
+            <SlidersHorizontal size={17} strokeWidth={2.2} className="text-brand" />
             筛选
             {activeFilterCount > 0 && (
-              <span className="flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-zinc-900 px-1 text-[11px] font-semibold leading-none text-white">
+              <span className="flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-brand px-1 text-[11px] font-semibold leading-none text-white">
                 {activeFilterCount}
               </span>
             )}
@@ -577,7 +577,7 @@ function Home({ active }: { active: boolean }) {
           <Link
             to="/add"
             aria-label="添加商品"
-            className="flex h-12 w-12 items-center justify-center rounded-full bg-zinc-900 text-white shadow-[0_8px_20px_-6px_rgba(0,0,0,0.55)] transition-transform duration-150 active:scale-90"
+            className="miuix-press flex h-12 w-12 items-center justify-center rounded-full bg-brand text-white shadow-miuix-fab"
           >
             <Plus size={26} strokeWidth={2.4} />
           </Link>
@@ -587,7 +587,7 @@ function Home({ active }: { active: boolean }) {
               type="button"
               onClick={clearAll}
               aria-label="清除搜索与筛选"
-              className="flex h-11 w-11 items-center justify-center justify-self-end rounded-full text-zinc-500 transition-[background-color,transform] duration-150 active:scale-90 active:bg-zinc-100"
+              className="miuix-icon-btn flex h-11 w-11 items-center justify-center justify-self-end text-ink-2"
             >
               <RotateCcw size={17} strokeWidth={2.2} />
             </button>
@@ -632,7 +632,7 @@ function Home({ active }: { active: boolean }) {
             onClick={() => void handleUpdate()}
           />
         </div>
-        <p className="pt-3 text-center text-xs text-zinc-400">袜哈哈 · v{appVersion}</p>
+        <p className="pt-3 text-center text-xs text-ink-3">袜哈哈 · v{appVersion}</p>
       </BottomSheet>
 
       <AnimatePresence>
@@ -641,43 +641,43 @@ function Home({ active }: { active: boolean }) {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[70] flex items-center justify-center bg-black/45 px-6"
+            className="fixed inset-0 z-[70] flex items-center justify-center bg-ink/40 px-6"
           >
             <motion.div
               initial={{ opacity: 0, y: 12, scale: 0.98 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: 8, scale: 0.98 }}
               transition={{ duration: 0.2, ease: [0.22, 0.61, 0.36, 1] }}
-              className="gpu-layer w-full max-w-sm rounded-[28px] bg-white p-6 shadow-2xl"
+              className="gpu-layer w-full max-w-sm rounded-sheet bg-surface p-6 shadow-miuix-sheet"
             >
               <div className="flex items-start justify-between gap-4">
                 <div className="min-w-0">
-                  <div className="text-[17px] font-bold text-zinc-900">
+                  <div className="text-[17px] font-bold text-ink">
                     {updateProgress.stage === 'installing' ? '准备安装更新' : '正在下载更新'}
                   </div>
-                  <div className="mt-0.5 truncate text-[13px] text-zinc-500">
+                  <div className="mt-0.5 truncate text-[13px] text-ink-2">
                     {updateTargetVersion ? `新版本 v${updateTargetVersion}` : '正在获取安装包'}
                   </div>
                 </div>
                 {!updateIndeterminate && updateProgress.stage !== 'installing' && (
-                  <span className="shrink-0 text-[22px] font-bold tabular-nums leading-none text-zinc-900">
+                  <span className="shrink-0 text-[22px] font-bold tabular-nums leading-none text-brand">
                     {updatePercent}%
                   </span>
                 )}
               </div>
 
-              <div className="mt-5 h-2 overflow-hidden rounded-full bg-zinc-100">
+              <div className="mt-5 h-2 overflow-hidden rounded-full bg-surface-2">
                 {updateIndeterminate ? (
-                  <div className="indeterminate-bar h-full w-1/3 rounded-full bg-zinc-900" />
+                  <div className="indeterminate-bar h-full w-1/3 rounded-full bg-brand" />
                 ) : (
                   <div
-                    className="h-full rounded-full bg-zinc-900 transition-[width] duration-200 ease-out"
+                    className="h-full rounded-full bg-brand transition-[width] duration-200 ease-out"
                     style={{ width: `${updatePercent}%` }}
                   />
                 )}
               </div>
 
-              <div className="mt-3 flex items-center justify-between gap-3 text-xs text-zinc-500">
+              <div className="mt-3 flex items-center justify-between gap-3 text-xs text-ink-2">
                 <span>
                   {updateProgress.stage === 'installing'
                     ? '下载完成，正在打开系统安装器'

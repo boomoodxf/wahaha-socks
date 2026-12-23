@@ -38,19 +38,13 @@ const productSchema = z.object({
 
 type ProductFormValues = z.infer<typeof productSchema>;
 
-const inputClass =
-  'h-12 w-full rounded-xl border border-transparent bg-zinc-50 px-4 text-[15px] text-zinc-900 outline-none transition-[background-color,border-color,box-shadow] duration-150 placeholder:text-zinc-400 focus:border-zinc-900 focus:bg-white focus:ring-4 focus:ring-zinc-900/5';
+const inputClass = 'miuix-input';
 
-const labelClass = 'mb-1.5 block px-0.5 text-[13px] font-medium text-zinc-500';
+const labelClass = 'mb-1.5 block px-0.5 text-[13px] font-medium text-ink-2';
 
-const chipClass = (active: boolean) =>
-  cn(
-    'flex h-10 items-center justify-center rounded-xl px-4 text-sm font-medium transition-[color,background-color,transform] duration-150 active:scale-[0.96]',
-    active ? 'bg-zinc-900 text-white' : 'bg-zinc-100 text-zinc-700',
-  );
+const chipClass = (active: boolean) => cn('miuix-chip', active && 'font-semibold');
 
-const cardClass =
-  'rounded-[22px] bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)] ring-1 ring-zinc-100';
+const cardClass = 'miuix-card p-4';
 
 export default function AddProduct({ direction }: { direction: 'forward' | 'backward' }) {
   const navigate = useNavigate();
@@ -312,7 +306,7 @@ export default function AddProduct({ direction }: { direction: 'forward' | 'back
 
   return (
     <motion.div
-      className="page-shell flex flex-col bg-[#fafafa]"
+      className="page-shell flex flex-col bg-canvas"
       custom={direction}
       variants={pageVariants}
       initial="enter"
@@ -329,11 +323,11 @@ export default function AddProduct({ direction }: { direction: 'forward' | 'back
             type="button"
             aria-label="返回"
             onClick={() => navigate(-1)}
-            className="absolute left-0 -ml-2 flex h-10 w-10 items-center justify-center rounded-full text-zinc-900 transition-[background-color,transform] duration-150 active:scale-90 active:bg-zinc-200/70"
+            className="miuix-icon-btn absolute left-0 -ml-2 h-10 w-10"
           >
             <ArrowLeft size={22} />
           </button>
-          <h1 className="text-[17px] font-bold text-zinc-900">{routeId ? '编辑商品' : '添加商品'}</h1>
+          <h1 className="text-[17px] font-bold text-ink">{routeId ? '编辑商品' : '添加商品'}</h1>
         </div>
       </header>
 
@@ -347,8 +341,8 @@ export default function AddProduct({ direction }: { direction: 'forward' | 'back
           {/* Images */}
           <section>
             <div className="mb-2 flex items-center justify-between px-1">
-              <h2 className="text-[13px] font-semibold text-zinc-500">商品图片</h2>
-              <span className="text-xs text-zinc-400">
+              <h2 className="text-[13px] font-semibold text-ink-2">商品图片</h2>
+              <span className="text-xs text-ink-3">
                 {imagePreviews.length >= MAX_IMAGES ? '已满 2 张 · 可点右上角删除' : `最多 ${MAX_IMAGES} 张 · 第一张为主图`}
               </span>
             </div>
@@ -358,17 +352,17 @@ export default function AddProduct({ direction }: { direction: 'forward' | 'back
                 {imagePreviews.map((image, index) => (
                   <div
                     key={index}
-                    className="fade-up relative aspect-[3/4] overflow-hidden rounded-[20px] bg-zinc-200 ring-1 ring-black/5"
+                    className="fade-up relative aspect-[3/4] overflow-hidden rounded-card bg-surface-2 border border-black/[0.06]"
                   >
                     <img src={image} alt={`商品图片 ${index + 1}`} className="h-full w-full object-cover" />
-                    <span className="absolute left-2 top-2 rounded-full bg-zinc-900/80 px-2.5 py-1 text-[11px] font-semibold text-white">
+                    <span className="absolute left-2 top-2 rounded-full bg-ink/70 px-2.5 py-1 text-[11px] font-semibold text-white">
                       {index === 0 ? '主图' : '副图'}
                     </span>
                     <button
                       type="button"
                       aria-label={`删除第 ${index + 1} 张图片`}
                       onClick={() => removeImage(index)}
-                      className="absolute right-2 top-2 flex h-8 w-8 items-center justify-center rounded-full bg-black/50 text-white transition-transform duration-150 active:scale-90"
+                      className="miuix-icon-btn absolute right-2 top-2 h-8 w-8 bg-ink/50 text-white"
                     >
                       <X size={15} />
                     </button>
@@ -376,7 +370,7 @@ export default function AddProduct({ direction }: { direction: 'forward' | 'back
                       <button
                         type="button"
                         onClick={() => moveImageToFirst(index)}
-                        className="absolute inset-x-2 bottom-2 flex h-9 items-center justify-center rounded-full bg-white/95 text-xs font-semibold text-zinc-900 shadow-sm transition-transform duration-150 active:scale-95"
+                        className="miuix-press absolute inset-x-2 bottom-2 flex h-9 items-center justify-center rounded-full bg-surface/95 text-xs font-semibold text-brand-dark shadow-sm"
                       >
                         设为主图
                       </button>
@@ -392,7 +386,7 @@ export default function AddProduct({ direction }: { direction: 'forward' | 'back
                   type="button"
                   onClick={() => void takePhoto()}
                   className={cn(
-                    'flex items-center justify-center gap-2 rounded-2xl bg-white text-sm font-semibold text-zinc-800 shadow-[0_1px_2px_rgba(0,0,0,0.03)] ring-1 ring-zinc-200/80 transition-[transform,background-color] duration-150 active:scale-[0.97] active:bg-zinc-50',
+                    'miuix-btn-soft gap-2 text-sm',
                     imagePreviews.length === 0 ? 'h-16' : 'h-[52px]',
                   )}
                 >
@@ -403,7 +397,7 @@ export default function AddProduct({ direction }: { direction: 'forward' | 'back
                   type="button"
                   onClick={() => void pickImages()}
                   className={cn(
-                    'flex items-center justify-center gap-2 rounded-2xl bg-white text-sm font-semibold text-zinc-800 shadow-[0_1px_2px_rgba(0,0,0,0.03)] ring-1 ring-zinc-200/80 transition-[transform,background-color] duration-150 active:scale-[0.97] active:bg-zinc-50',
+                    'miuix-btn-soft gap-2 text-sm',
                     imagePreviews.length === 0 ? 'h-16' : 'h-[52px]',
                   )}
                 >
@@ -416,23 +410,21 @@ export default function AddProduct({ direction }: { direction: 'forward' | 'back
 
           {/* Basic info */}
           <section className={cardClass}>
-            <h2 className="mb-3 text-[13px] font-semibold text-zinc-500">基本信息</h2>
+            <h2 className="mb-3 text-[13px] font-semibold text-ink-2">基本信息</h2>
             <div className="space-y-3.5">
               <div>
                 <label htmlFor="brand" className={labelClass}>
-                  品牌 <span className="text-red-500">*</span>
+                  品牌 <span className="text-danger">*</span>
                 </label>
                 <input
                   id="brand"
                   {...register('brand')}
                   placeholder="例如：宝娜斯"
                   autoComplete="off"
-                  className={cn(
-                    inputClass,
-                    errors.brand && 'border-red-400 bg-red-50/50 focus:border-red-500 focus:ring-red-500/10',
-                  )}
+                  data-invalid={!!errors.brand}
+                  className={inputClass}
                 />
-                {errors.brand && <p className="mt-1.5 px-1 text-xs text-red-500">{errors.brand.message}</p>}
+                {errors.brand && <p className="mt-1.5 px-1 text-xs text-danger">{errors.brand.message}</p>}
               </div>
               <div>
                 <label htmlFor="item_no" className={labelClass}>
@@ -456,7 +448,7 @@ export default function AddProduct({ direction }: { direction: 'forward' | 'back
                     aria-label="减少库存"
                     onClick={() => stepStock(-1)}
                     disabled={stockCount <= 0}
-                    className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-zinc-100 text-zinc-700 transition-[transform,background-color] duration-150 active:scale-95 active:bg-zinc-200 disabled:opacity-35 disabled:active:scale-100"
+                    className="miuix-btn-soft h-12 w-12 shrink-0 disabled:opacity-35"
                   >
                     <Minus size={18} strokeWidth={2.4} />
                   </button>
@@ -470,26 +462,23 @@ export default function AddProduct({ direction }: { direction: 'forward' | 'back
                     autoComplete="off"
                     placeholder="0"
                     onFocus={(event) => event.currentTarget.select()}
-                    className={cn(
-                      inputClass,
-                      'min-w-0 flex-1 text-center text-[17px] font-semibold tabular-nums',
-                      errors.stock && 'border-red-400 bg-red-50/50 focus:border-red-500 focus:ring-red-500/10',
-                    )}
+                    data-invalid={!!errors.stock}
+                    className={cn(inputClass, 'min-w-0 flex-1 text-center text-[17px] font-semibold tabular-nums')}
                   />
                   <button
                     type="button"
                     aria-label="增加库存"
                     onClick={() => stepStock(1)}
                     disabled={stockCount >= MAX_STOCK}
-                    className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-zinc-900 text-white transition-[transform,background-color] duration-150 active:scale-95 active:bg-zinc-700 disabled:opacity-35 disabled:active:scale-100"
+                    className="miuix-btn-primary h-12 w-12 shrink-0 disabled:opacity-35"
                   >
                     <Plus size={18} strokeWidth={2.4} />
                   </button>
                 </div>
                 {errors.stock ? (
-                  <p className="mt-1.5 px-1 text-xs text-red-500">{errors.stock.message}</p>
+                  <p className="mt-1.5 px-1 text-xs text-danger">{errors.stock.message}</p>
                 ) : (
-                  <p className="mt-1.5 px-1 text-xs text-zinc-400">可手动输入数量，或点两侧按钮增减</p>
+                  <p className="mt-1.5 px-1 text-xs text-ink-3">可手动输入数量，或点两侧按钮增减</p>
                 )}
               </div>
             </div>
@@ -497,12 +486,12 @@ export default function AddProduct({ direction }: { direction: 'forward' | 'back
 
           {/* Specs */}
           <section className={cardClass}>
-            <h2 className="mb-3 text-[13px] font-semibold text-zinc-500">规格</h2>
+            <h2 className="mb-3 text-[13px] font-semibold text-ink-2">规格</h2>
             <div className="space-y-5">
               {/* Crotch Type */}
               <div>
                 <label className={labelClass}>
-                  裆型 <span className="text-red-500">*</span>
+                  裆型 <span className="text-danger">*</span>
                 </label>
                 <div className="flex flex-wrap gap-2">
                   {crotchOptions.map((opt) => (
@@ -510,6 +499,7 @@ export default function AddProduct({ direction }: { direction: 'forward' | 'back
                       type="button"
                       key={opt.value}
                       aria-pressed={selectedCrotch === opt.value}
+                      data-active={selectedCrotch === opt.value}
                       onClick={() => setValue('crotch_type_select', opt.value, { shouldValidate: true })}
                       className={chipClass(selectedCrotch === opt.value)}
                     >
@@ -539,14 +529,14 @@ export default function AddProduct({ direction }: { direction: 'forward' | 'back
                   )}
                 </AnimatePresence>
                 {errors.crotch_type_select && (
-                  <p className="mt-1.5 px-1 text-xs text-red-500">{errors.crotch_type_select.message}</p>
+                  <p className="mt-1.5 px-1 text-xs text-danger">{errors.crotch_type_select.message}</p>
                 )}
               </div>
 
               {/* Thickness */}
               <div>
                 <label className={labelClass}>
-                  厚度 <span className="text-red-500">*</span>
+                  厚度 <span className="text-danger">*</span>
                 </label>
                 <div className="flex flex-wrap gap-2">
                   {thicknessOptions.map((opt) => (
@@ -554,6 +544,7 @@ export default function AddProduct({ direction }: { direction: 'forward' | 'back
                       type="button"
                       key={opt}
                       aria-pressed={selectedThickness === opt}
+                      data-active={selectedThickness === opt}
                       onClick={() => setValue('thickness_select', opt, { shouldValidate: true })}
                       className={cn(chipClass(selectedThickness === opt), 'min-w-[64px]')}
                     >
@@ -583,14 +574,14 @@ export default function AddProduct({ direction }: { direction: 'forward' | 'back
                   )}
                 </AnimatePresence>
                 {errors.thickness_select && (
-                  <p className="mt-1.5 px-1 text-xs text-red-500">{errors.thickness_select.message}</p>
+                  <p className="mt-1.5 px-1 text-xs text-danger">{errors.thickness_select.message}</p>
                 )}
               </div>
 
               {/* Material */}
               <div>
                 <label className={labelClass}>
-                  材质 <span className="text-red-500">*</span>
+                  材质 <span className="text-danger">*</span>
                 </label>
                 <div className="flex flex-wrap gap-2">
                   {materialOptions.map((opt) => (
@@ -598,6 +589,7 @@ export default function AddProduct({ direction }: { direction: 'forward' | 'back
                       type="button"
                       key={opt.value}
                       aria-pressed={selectedMaterial === opt.value}
+                      data-active={selectedMaterial === opt.value}
                       onClick={() => setValue('material_select', opt.value, { shouldValidate: true })}
                       className={chipClass(selectedMaterial === opt.value)}
                     >
@@ -627,7 +619,7 @@ export default function AddProduct({ direction }: { direction: 'forward' | 'back
                   )}
                 </AnimatePresence>
                 {errors.material_select && (
-                  <p className="mt-1.5 px-1 text-xs text-red-500">{errors.material_select.message}</p>
+                  <p className="mt-1.5 px-1 text-xs text-danger">{errors.material_select.message}</p>
                 )}
               </div>
             </div>
@@ -635,7 +627,7 @@ export default function AddProduct({ direction }: { direction: 'forward' | 'back
 
           {/* Extra info */}
           <section className={cardClass}>
-            <h2 className="mb-3 text-[13px] font-semibold text-zinc-500">更多信息</h2>
+            <h2 className="mb-3 text-[13px] font-semibold text-ink-2">更多信息</h2>
             <div className="space-y-3.5">
               <div>
                 <label htmlFor="link" className={labelClass}>
@@ -653,7 +645,7 @@ export default function AddProduct({ direction }: { direction: 'forward' | 'back
                     type="button"
                     aria-label="粘贴剪贴板内容"
                     onClick={() => void pasteLink()}
-                    className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-zinc-900 text-white transition-transform duration-150 active:scale-95"
+                    className="miuix-btn-primary h-12 w-12 shrink-0"
                   >
                     <ClipboardPaste size={18} />
                   </button>
@@ -677,16 +669,15 @@ export default function AddProduct({ direction }: { direction: 'forward' | 'back
       </main>
 
       <footer
-        className="shrink-0 border-t border-zinc-200/70 bg-white px-4 pt-3"
+        className="shrink-0 border-t border-black/[0.06] bg-surface px-4 pt-3"
         style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 12px)' }}
       >
         <motion.button
           type="submit"
           form="product-form"
           disabled={isSubmitting}
-          whileTap={isSubmitting ? undefined : { scale: 0.98 }}
           transition={{ duration: 0.16, ease: EASE }}
-          className="flex h-[52px] w-full items-center justify-center gap-2 rounded-2xl bg-zinc-900 text-[16px] font-bold text-white shadow-[0_10px_24px_-10px_rgba(0,0,0,0.5)] transition-opacity duration-150 disabled:opacity-50"
+          className="miuix-btn-primary h-[52px] w-full gap-2 text-[16px] disabled:opacity-50"
         >
           {isSubmitting && <LoaderCircle size={20} className="animate-spin" />}
           {isSubmitting ? '保存中…' : routeId ? '保存修改' : '保存商品'}

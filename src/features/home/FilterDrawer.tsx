@@ -33,7 +33,7 @@ function FilterSection({
 }) {
   return (
     <section className="pt-4 first:pt-2">
-      <h3 className="mb-2.5 text-[13px] font-semibold text-zinc-500">{title}</h3>
+      <h3 className="mb-2.5 text-[13px] font-semibold text-ink-2">{title}</h3>
       <div className="flex flex-wrap gap-2">
         {options.map((option) => {
           const active = selected.includes(option.value);
@@ -42,11 +42,9 @@ function FilterSection({
               key={option.value}
               type="button"
               aria-pressed={active}
+              data-active={active}
               onClick={() => onToggle(option.value)}
-              className={cn(
-                'flex h-10 items-center gap-1 rounded-xl px-4 text-sm font-medium transition-[color,background-color,transform] duration-150 active:scale-[0.96]',
-                active ? 'bg-zinc-900 text-white' : 'bg-zinc-100 text-zinc-700',
-              )}
+              className={cn('miuix-chip gap-1', active && 'font-semibold')}
             >
               {active && <Check size={14} strokeWidth={2.5} />}
               {option.label}
@@ -96,7 +94,7 @@ export function FilterDrawer({ open, onOpenChange, value, onApply, countFor }: F
             type="button"
             onClick={() => setDraft(emptyFilters())}
             disabled={selectedCount === 0}
-            className="h-12 flex-1 rounded-2xl bg-zinc-100 text-[15px] font-semibold text-zinc-700 transition-[transform,color] duration-150 active:scale-[0.97] disabled:text-zinc-400"
+            className="miuix-btn-soft h-12 flex-1 text-[15px]"
           >
             重置
           </button>
@@ -107,7 +105,7 @@ export function FilterDrawer({ open, onOpenChange, value, onApply, countFor }: F
               onApply(draft);
               onOpenChange(false);
             }}
-            className="h-12 flex-[1.6] rounded-2xl bg-zinc-900 text-[15px] font-semibold text-white transition-[transform,background-color] duration-150 active:scale-[0.97] disabled:bg-zinc-300"
+            className="miuix-btn-primary h-12 flex-[1.6] text-[15px]"
           >
             {resultCount === 0 ? '没有符合条件的商品' : `查看 ${resultCount} 件商品`}
           </button>

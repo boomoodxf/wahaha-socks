@@ -20,11 +20,11 @@ export function Toaster() {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 10, scale: 0.94 }}
             transition={{ duration: 0.2, ease: [0.22, 0.61, 0.36, 1] }}
-            className="pointer-events-auto flex max-w-full items-center gap-2 rounded-full bg-zinc-900 px-4 py-2.5 text-sm font-medium text-white shadow-[0_12px_30px_-8px_rgba(0,0,0,0.45)] gpu-layer"
+            className="pointer-events-auto flex max-w-full items-center gap-2 rounded-2xl bg-ink/90 px-4 py-2.5 text-sm font-medium text-white shadow-[0_12px_30px_-8px_rgba(24,30,48,0.4)] gpu-layer"
           >
             {item.tone === 'success' && <Check size={16} className="shrink-0 text-emerald-400" />}
-            {item.tone === 'error' && <AlertCircle size={16} className="shrink-0 text-red-400" />}
-            {item.tone === 'info' && <Info size={16} className="shrink-0 text-sky-400" />}
+            {item.tone === 'error' && <AlertCircle size={16} className="shrink-0 text-danger" />}
+            {item.tone === 'info' && <Info size={16} className="shrink-0 text-brand" />}
             <span className="truncate">{item.message}</span>
           </motion.div>
         ))}

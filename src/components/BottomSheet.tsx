@@ -31,13 +31,13 @@ export function BottomSheet({
   return (
     <Drawer.Root open={open} onOpenChange={onOpenChange} shouldScaleBackground={false}>
       <Drawer.Portal>
-        <Drawer.Overlay className="fixed inset-0 z-50 bg-black/45" />
-        <Drawer.Content className="gpu-layer fixed inset-x-0 bottom-0 z-50 mx-auto flex max-h-[88dvh] w-full max-w-md flex-col rounded-t-[28px] bg-white shadow-[0_-18px_50px_rgba(0,0,0,0.18)] outline-none">
-          <div className="mx-auto mt-2.5 h-1.5 w-10 shrink-0 rounded-full bg-zinc-200" aria-hidden />
-          <div className="shrink-0 px-6 pb-1 pt-3">
-            <Drawer.Title className="text-[19px] font-bold tracking-tight text-zinc-900">{title}</Drawer.Title>
+        <Drawer.Overlay className="fixed inset-0 z-50 bg-ink/40" />
+        <Drawer.Content className="gpu-layer fixed inset-x-0 bottom-0 z-50 mx-auto flex max-h-[88dvh] w-full max-w-md flex-col rounded-t-sheet bg-surface shadow-miuix-sheet outline-none">
+          <div className="miuix-sheet-handle" aria-hidden />
+          <div className="shrink-0 px-6 pb-1 pt-3.5">
+            <Drawer.Title className="text-[20px] font-bold tracking-tight text-ink">{title}</Drawer.Title>
             {description ? (
-              <Drawer.Description className="mt-1 text-sm leading-relaxed text-zinc-500">
+              <Drawer.Description className="mt-1 text-sm leading-relaxed text-ink-2">
                 {description}
               </Drawer.Description>
             ) : (
@@ -54,7 +54,7 @@ export function BottomSheet({
             {children}
           </div>
           {footer && (
-            <div className="shrink-0 border-t border-zinc-100 bg-white px-6 pb-[max(env(safe-area-inset-bottom),16px)] pt-3">
+            <div className="shrink-0 border-t border-black/[0.06] bg-surface px-6 pb-[max(env(safe-area-inset-bottom),16px)] pt-3">
               {footer}
             </div>
           )}

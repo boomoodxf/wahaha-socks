@@ -3,6 +3,18 @@
 @tailwind utilities;
 
 :root {
+  --m-blue: #3482ff;
+  --m-blue-dark: #246be0;
+  --m-blue-soft: #e9f1ff;
+  --m-canvas: #f5f6f8;
+  --m-surface: #ffffff;
+  --m-surface-2: #f1f2f5;
+  --m-ink: #1a1c1f;
+  --m-ink-2: #5f6672;
+  --m-ink-3: #9aa1ac;
+  --m-line: rgba(26, 28, 31, 0.06);
+  --m-ease: cubic-bezier(0.22, 0.61, 0.36, 1);
+
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans SC", "PingFang SC", "Noto Sans", Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
   line-height: 1.5;
   font-weight: 400;
@@ -10,8 +22,8 @@
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  color: #18181b;
-  background: #fafafa;
+  color: var(--m-ink);
+  background: var(--m-canvas);
   -webkit-touch-callout: none;
 }
 
@@ -24,7 +36,7 @@ body,
   margin: 0;
   overflow: hidden;
   overscroll-behavior: none;
-  background: #fafafa;
+  background: var(--m-canvas);
 }
 
 body {
@@ -48,8 +60,120 @@ textarea {
 button:focus-visible,
 a:focus-visible,
 [role="button"]:focus-visible {
-  outline: 2px solid #18181b;
+  outline: 2px solid var(--m-blue);
   outline-offset: 2px;
+}
+
+@layer components {
+  /* HyperOS / Miuix style press feedback: subtle sink + tint, no layout shift */
+  .miuix-press {
+    transition: transform 150ms var(--m-ease), background-color 150ms var(--m-ease), color 150ms var(--m-ease);
+  }
+  .miuix-press:active {
+    transform: scale(0.975);
+  }
+
+  .miuix-card {
+    @apply rounded-card bg-surface;
+    box-shadow: 0 1px 2px rgba(24, 30, 48, 0.03), 0 10px 24px -16px rgba(24, 30, 48, 0.2);
+    border: 1px solid var(--m-line);
+  }
+
+  .miuix-btn-primary {
+    @apply flex items-center justify-center rounded-control bg-brand font-semibold text-white;
+    box-shadow: 0 8px 20px -10px rgba(52, 130, 255, 0.65);
+    transition: transform 150ms var(--m-ease), background-color 150ms var(--m-ease), box-shadow 150ms var(--m-ease);
+  }
+  .miuix-btn-primary:active {
+    transform: scale(0.975);
+    background-color: var(--m-blue-dark);
+  }
+  .miuix-btn-primary:disabled {
+    @apply bg-surface-2 text-ink-3 shadow-none;
+    transform: none;
+  }
+
+  .miuix-btn-soft {
+    @apply flex items-center justify-center rounded-control bg-brand-soft font-semibold text-brand-dark;
+    transition: transform 150ms var(--m-ease), background-color 150ms var(--m-ease);
+  }
+  .miuix-btn-soft:active {
+    transform: scale(0.975);
+    background-color: #dce9ff;
+  }
+  .miuix-btn-soft:disabled {
+    @apply bg-surface-2 text-ink-3;
+    transform: none;
+  }
+
+  .miuix-btn-danger {
+    @apply flex items-center justify-center rounded-control bg-danger font-semibold text-white;
+    transition: transform 150ms var(--m-ease), background-color 150ms var(--m-ease);
+  }
+  .miuix-btn-danger:active {
+    transform: scale(0.975);
+    background-color: #e8484d;
+  }
+
+  .miuix-icon-btn {
+    @apply flex items-center justify-center rounded-full text-ink;
+    transition: transform 150ms var(--m-ease), background-color 150ms var(--m-ease);
+  }
+  .miuix-icon-btn:active {
+    transform: scale(0.9);
+    background-color: var(--m-surface-2);
+  }
+
+  .miuix-chip {
+    @apply flex h-10 items-center justify-center rounded-chip bg-surface-2 px-4 text-sm font-medium text-ink-2;
+    transition: transform 150ms var(--m-ease), background-color 150ms var(--m-ease), color 150ms var(--m-ease);
+  }
+  .miuix-chip:active {
+    transform: scale(0.96);
+  }
+  .miuix-chip[data-active="true"] {
+    @apply bg-brand-soft font-semibold text-brand-dark;
+  }
+  .miuix-chip[data-active="true"]:active {
+    background-color: #dce9ff;
+  }
+
+  .miuix-input {
+    @apply h-12 w-full rounded-control border border-transparent bg-surface px-4 text-[15px] text-ink outline-none;
+    border: 1px solid var(--m-line);
+    transition: border-color 150ms var(--m-ease), box-shadow 150ms var(--m-ease), background-color 150ms var(--m-ease);
+  }
+  .miuix-input::placeholder {
+    color: var(--m-ink-3);
+  }
+  .miuix-input:focus {
+    border-color: var(--m-blue);
+    box-shadow: 0 0 0 3px rgba(52, 130, 255, 0.12);
+  }
+  .miuix-input[data-invalid="true"] {
+    border-color: rgba(255, 90, 95, 0.6);
+    background-color: #fff7f7;
+  }
+  .miuix-input[data-invalid="true"]:focus {
+    box-shadow: 0 0 0 3px rgba(255, 90, 95, 0.12);
+  }
+
+  .miuix-row {
+    @apply flex w-full items-center gap-3.5 rounded-card px-2 py-3 text-left;
+    transition: transform 150ms var(--m-ease), background-color 150ms var(--m-ease);
+  }
+  .miuix-row:active {
+    transform: scale(0.985);
+    background-color: var(--m-surface-2);
+  }
+  .miuix-row:disabled {
+    opacity: 0.55;
+  }
+
+  .miuix-sheet-handle {
+    @apply mx-auto mt-2.5 h-1.5 w-10 shrink-0 rounded-full;
+    background-color: rgba(26, 28, 31, 0.14);
+  }
 }
 
 .app-viewport {
@@ -59,7 +183,7 @@ a:focus-visible,
   height: 100vh;
   height: 100dvh;
   overflow: hidden;
-  background: #fafafa;
+  background: var(--m-canvas);
 }
 
 .page-shell {

@@ -22,7 +22,7 @@ export function ConfirmHost() {
           <button
             type="button"
             onClick={() => settleConfirm(false)}
-            className="h-12 flex-1 rounded-2xl bg-zinc-100 text-[15px] font-semibold text-zinc-700 transition-transform duration-150 active:scale-[0.97]"
+            className="miuix-btn-soft h-12 flex-1 text-[15px]"
           >
             {options.cancelText ?? '取消'}
           </button>
@@ -30,8 +30,8 @@ export function ConfirmHost() {
             type="button"
             onClick={() => settleConfirm(true)}
             className={cn(
-              'h-12 flex-[1.4] rounded-2xl text-[15px] font-semibold text-white transition-transform duration-150 active:scale-[0.97]',
-              tone === 'danger' ? 'bg-red-500' : 'bg-zinc-900',
+              'h-12 flex-[1.4] text-[15px]',
+              tone === 'danger' ? 'miuix-btn-danger' : 'miuix-btn-primary',
             )}
           >
             {options.confirmText ?? '确定'}

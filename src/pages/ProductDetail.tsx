@@ -88,7 +88,7 @@ export default function ProductDetail({ direction }: { direction: 'forward' | 'b
   if (!product) {
     return (
       <motion.div
-        className="page-shell flex flex-col items-center justify-center gap-3 bg-[#fafafa] px-8 text-center"
+        className="page-shell flex flex-col items-center justify-center gap-3 bg-canvas px-8 text-center"
         custom={direction}
         variants={pageVariants}
         initial="enter"
@@ -96,14 +96,14 @@ export default function ProductDetail({ direction }: { direction: 'forward' | 'b
         exit="exit"
         transition={pageTransition}
       >
-        <div className="flex h-16 w-16 items-center justify-center rounded-[22px] bg-white text-zinc-300 shadow-[0_8px_24px_-12px_rgba(0,0,0,0.2)] ring-1 ring-zinc-100">
+        <div className="miuix-card flex h-16 w-16 items-center justify-center rounded-card text-ink-3">
           <PackageX size={26} />
         </div>
-        <p className="text-[16px] font-semibold text-zinc-900">商品不存在或已被删除</p>
+        <p className="text-[16px] font-semibold text-ink">商品不存在或已被删除</p>
         <button
           type="button"
           onClick={() => navigate('/', { replace: true })}
-          className="mt-2 inline-flex h-10 items-center rounded-full bg-zinc-900 px-5 text-sm font-semibold text-white transition-transform duration-150 active:scale-95"
+          className="miuix-btn-primary mt-2 h-10 rounded-full px-5 text-sm"
         >
           返回首页
         </button>
@@ -140,7 +140,7 @@ export default function ProductDetail({ direction }: { direction: 'forward' | 'b
 
   return (
     <motion.div
-      className="page-shell flex flex-col bg-[#fafafa]"
+      className="page-shell flex flex-col bg-canvas"
       custom={direction}
       variants={pageVariants}
       initial="enter"
@@ -157,7 +157,7 @@ export default function ProductDetail({ direction }: { direction: 'forward' | 'b
             type="button"
             aria-label="返回"
             onClick={() => navigate(-1)}
-            className="-ml-2 flex h-10 w-10 items-center justify-center rounded-full text-zinc-900 transition-[background-color,transform] duration-150 active:scale-90 active:bg-zinc-200/70"
+            className="miuix-icon-btn -ml-2 h-10 w-10"
           >
             <ArrowLeft size={22} />
           </button>
@@ -167,7 +167,7 @@ export default function ProductDetail({ direction }: { direction: 'forward' | 'b
               type="button"
               aria-label="编辑商品"
               onClick={() => navigate(`/edit/${product.id}`)}
-              className="flex h-10 w-10 items-center justify-center rounded-full text-zinc-900 transition-[background-color,transform] duration-150 active:scale-90 active:bg-zinc-200/70"
+              className="miuix-icon-btn h-10 w-10"
             >
               <Pencil size={18} />
             </button>
@@ -175,7 +175,7 @@ export default function ProductDetail({ direction }: { direction: 'forward' | 'b
               type="button"
               aria-label="删除商品"
               onClick={() => void handleDelete()}
-              className="-mr-2 flex h-10 w-10 items-center justify-center rounded-full text-zinc-900 transition-[background-color,transform] duration-150 active:scale-90 active:bg-zinc-200/70"
+              className="miuix-icon-btn -mr-2 h-10 w-10"
             >
               <Trash2 size={18} />
             </button>
@@ -187,7 +187,7 @@ export default function ProductDetail({ direction }: { direction: 'forward' | 'b
         {/* Hero image */}
         <div className="px-3">
           <div
-            className="gpu-layer relative w-full overflow-hidden rounded-[24px] bg-zinc-200/70"
+            className="gpu-layer relative w-full overflow-hidden rounded-sheet bg-surface-2 border border-black/[0.06]"
             style={{ aspectRatio: '3 / 4', maxHeight: '58dvh' }}
           >
             {images.length > 0 ? (
@@ -222,7 +222,7 @@ export default function ProductDetail({ direction }: { direction: 'forward' | 'b
                 />
               </AnimatePresence>
             ) : (
-              <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-zinc-400">
+              <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-ink-3">
                 <ImageOff size={26} />
                 <span className="text-sm">暂无图片</span>
               </div>
@@ -230,10 +230,10 @@ export default function ProductDetail({ direction }: { direction: 'forward' | 'b
 
             {hasMultipleImages && (
               <>
-                <span className="pointer-events-none absolute right-3 top-3 rounded-full bg-black/45 px-2.5 py-1 text-[11px] font-semibold tabular-nums text-white">
+                <span className="pointer-events-none absolute right-3 top-3 rounded-full bg-ink/45 px-2.5 py-1 text-[11px] font-semibold tabular-nums text-white">
                   {safeImageIndex + 1}/{images.length}
                 </span>
-                <div className="pointer-events-none absolute bottom-3 left-1/2 flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-black/35 px-2.5 py-1.5">
+                <div className="pointer-events-none absolute bottom-3 left-1/2 flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-ink/35 px-2.5 py-1.5">
                   {images.map((_, index) => (
                     <span
                       key={index}
@@ -248,7 +248,7 @@ export default function ProductDetail({ direction }: { direction: 'forward' | 'b
               </>
             )}
 
-            <span className="pointer-events-none absolute bottom-3 left-3 rounded-full bg-black/35 px-2.5 py-1 text-[11px] font-medium text-white/85">
+            <span className="pointer-events-none absolute bottom-3 left-3 rounded-full bg-ink/35 px-2.5 py-1 text-[11px] font-medium text-white/85">
               轻点查看大图
             </span>
           </div>
@@ -258,21 +258,21 @@ export default function ProductDetail({ direction }: { direction: 'forward' | 'b
           {/* Title */}
           <div className="px-1.5">
             <div className="flex items-start justify-between gap-3">
-              <h1 className="min-w-0 break-words text-[26px] font-bold leading-tight tracking-tight text-zinc-900">
+              <h1 className="min-w-0 break-words text-[26px] font-bold leading-tight tracking-tight text-ink">
                 {product.brand}
               </h1>
-              <span className="mt-1 shrink-0 rounded-full bg-zinc-900 px-3 py-1 text-xs font-bold text-white">
+              <span className="mt-1 shrink-0 rounded-full bg-brand-soft px-3 py-1 text-xs font-bold text-brand-dark">
                 {product.thickness}
               </span>
             </div>
-            <div className="mt-2 flex items-center gap-2 text-sm text-zinc-500">
+            <div className="mt-2 flex items-center gap-2 text-sm text-ink-2">
               <span>{product.item_no ? `货号 ${product.item_no}` : '暂无货号'}</span>
               {product.item_no && (
                 <button
                   type="button"
                   aria-label="复制品牌与货号"
                   onClick={() => void copyToClipboard(`${product.brand} ${product.item_no}`, 'item')}
-                  className="inline-flex h-7 items-center gap-1 rounded-full bg-white px-2.5 text-xs font-medium text-zinc-600 ring-1 ring-zinc-200 transition-[transform,color] duration-150 active:scale-95"
+                  className="miuix-press inline-flex h-7 items-center gap-1 rounded-full bg-surface px-2.5 text-xs font-semibold text-brand-dark border border-black/[0.06]"
                 >
                   {isCopiedItem ? (
                     <Check size={12} className="text-emerald-600" />
@@ -290,14 +290,14 @@ export default function ProductDetail({ direction }: { direction: 'forward' | 'b
             {specs.map((spec) => (
               <div
                 key={spec.label}
-                className="min-w-0 rounded-2xl bg-white px-3 py-3 shadow-[0_1px_2px_rgba(0,0,0,0.03)] ring-1 ring-zinc-100"
+                className="miuix-card min-w-0 px-3 py-3"
               >
-                <p className="text-[11px] font-medium text-zinc-400">{spec.label}</p>
+                <p className="text-[11px] font-medium text-ink-3">{spec.label}</p>
                 <p
                   className={
                     spec.alert
-                      ? 'mt-0.5 truncate text-[15px] font-semibold tabular-nums text-red-500'
-                      : 'mt-0.5 truncate text-[15px] font-semibold tabular-nums text-zinc-900'
+                      ? 'mt-0.5 truncate text-[15px] font-semibold tabular-nums text-danger'
+                      : 'mt-0.5 truncate text-[15px] font-semibold tabular-nums text-ink'
                   }
                 >
                   {spec.value}
@@ -308,18 +308,18 @@ export default function ProductDetail({ direction }: { direction: 'forward' | 'b
 
           {/* Link */}
           {product.link && (
-            <section className="rounded-2xl bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)] ring-1 ring-zinc-100">
-              <div className="flex items-center gap-1.5 text-zinc-400">
+            <section className="miuix-card p-4">
+              <div className="flex items-center gap-1.5 text-brand">
                 <Link2 size={15} />
-                <h2 className="text-[13px] font-semibold text-zinc-500">商品链接</h2>
+                <h2 className="text-[13px] font-semibold text-ink-2">商品链接</h2>
               </div>
-              <p className="mt-2 max-h-32 overflow-y-auto whitespace-pre-wrap break-all text-sm leading-relaxed text-zinc-700">
+              <p className="mt-2 max-h-32 overflow-y-auto whitespace-pre-wrap break-all text-sm leading-relaxed text-ink-2">
                 {product.link}
               </p>
               <button
                 type="button"
                 onClick={() => void copyToClipboard(product.link!, 'link')}
-                className="mt-3 flex h-11 w-full items-center justify-center gap-1.5 rounded-xl bg-zinc-900 text-sm font-semibold text-white transition-[transform,background-color] duration-150 active:scale-[0.98]"
+                className="miuix-btn-primary mt-3 h-11 w-full gap-1.5 text-sm"
               >
                 {isCopiedLink ? <Check size={16} /> : <Copy size={16} />}
                 {isCopiedLink ? '已复制链接' : '复制链接'}
@@ -329,16 +329,16 @@ export default function ProductDetail({ direction }: { direction: 'forward' | 'b
 
           {/* Comment */}
           {product.comment && (
-            <section className="rounded-2xl bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)] ring-1 ring-zinc-100">
-              <h2 className="text-[13px] font-semibold text-zinc-500">备注</h2>
-              <p className="mt-2 whitespace-pre-wrap break-words text-[15px] leading-relaxed text-zinc-800">
+            <section className="miuix-card p-4">
+              <h2 className="text-[13px] font-semibold text-ink-2">备注</h2>
+              <p className="mt-2 whitespace-pre-wrap break-words text-[15px] leading-relaxed text-ink">
                 {product.comment}
               </p>
             </section>
           )}
 
           {createdDate && (
-            <p className="pt-2 text-center text-xs text-zinc-400">收录于 {createdDate}</p>
+            <p className="pt-2 text-center text-xs text-ink-3">收录于 {createdDate}</p>
           )}
         </div>
       </div>
