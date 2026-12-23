@@ -84,7 +84,9 @@ export function ProductQuickView({
   };
 
   const windowVariants = {
-    hidden: { opacity: 0, scale: 0.38, x: origin.dx, y: origin.dy },
+    // Stay fully opaque while growing; fading in with the spring made the
+    // pressed card underneath show through the preview mid-animation.
+    hidden: { opacity: 1, scale: 0.38, x: origin.dx, y: origin.dy },
     visible: {
       opacity: 1,
       scale: 1,

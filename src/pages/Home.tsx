@@ -516,7 +516,10 @@ function Home({ active }: { active: boolean }) {
               >
                 <Link
                   to={`/product/${encodeURIComponent(String(product.id))}`}
-                  className="miuix-press block select-none"
+                  className={cn(
+                    'miuix-press block select-none',
+                    quickView?.id === String(product.id) && 'quick-view-source',
+                  )}
                   draggable={false}
                   onPointerDown={(event) => startLongPress(event, product)}
                   onPointerMove={moveLongPress}
