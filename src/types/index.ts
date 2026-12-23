@@ -19,7 +19,7 @@ export type FilterState = {
   crotch_type: string[];
 };
 
-export const THICKNESS_OPTIONS = ['1D', '3D', '5D', '10D', '15D', '20D'];
+export const THICKNESS_OPTIONS = ['0D', '1D', '3D', '5D', '10D', '15D', '20D'];
 
 export const MATERIAL_OPTIONS = [
   { label: '天鹅绒', value: 'velvet' },

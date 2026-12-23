@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { createPortal } from 'react-dom';
 import {
   ChevronRight,
   Download,
@@ -18,7 +19,16 @@ import {
 import { motion, AnimatePresence } from 'framer-motion';
 import { FilterDrawer } from '@/features/home/FilterDrawer';
 import { FilterState, Product } from '@/types';
-import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import {
+  memo,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type PointerEvent as ReactPointerEvent,
+  type ReactNode,
+} from 'react';
 import { useProductStore } from '@/store/useProductStore';
 import { Filesystem, Directory } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
@@ -28,6 +38,7 @@ import { pageTransition } from '@/lib/pageTransition';
 import { checkForAppUpdate, installLatestApk, type AppUpdateProgress } from '@/lib/appUpdate';
 import { decodeBase64ToUtf8, encodeUtf8ToBase64, repairBackupValue } from '@/lib/backupCodec';
 import { BottomSheet } from '@/components/BottomSheet';
+import { ProductQuickView, type QuickViewAnchor } from '@/components/ProductQuickView';
 import { confirmAction } from '@/lib/confirm';
 import { toast } from '@/lib/toast';
 import { cn, normalizeStock } from '@/lib/utils';
@@ -121,6 +132,21 @@ function Home({ active }: { active: boolean }) {
   const [updateProgress, setUpdateProgress] = useState<AppUpdateProgress | null>(null);
   const [updateTargetVersion, setUpdateTargetVersion] = useState<string | null>(null);
   const [appVersion, setAppVersion] = useState(__APP_VERSION__);
+  const [quickView, setQuickView] = useState<{ id: string; rect: QuickViewAnchor } | null>(null);
+  const pressTimerRef = useRef<number | null>(null);
+  const pressStartRef = useRef<{ x: number; y: number } | null>(null);
+  const longPressFiredRef = useRef(false);
+
+  const quickProduct = quickView
+    ? products.find((item) => String(item.id) === quickView.id) ?? null
+    : null;
+
+  useEffect(
+    () => () => {
+      if (pressTimerRef.current) window.clearTimeout(pressTimerRef.current);
+    },
+    [],
+  );
 
   // Home sits underneath the detail/edit pages; make it inert while covered.
   useEffect(() => {
@@ -170,6 +196,56 @@ function Home({ active }: { active: boolean }) {
     setActiveFilters(emptyFilters());
     setQuery('');
   };
+
+  // Long-press a card to open a read-only floating preview.
+  const cancelLongPress = () => {
+    if (pressTimerRef.current) {
+      window.clearTimeout(pressTimerRef.current);
+      pressTimerRef.current = null;
+    }
+    pressStartRef.current = null;
+  };
+
+  const startLongPress = (event: ReactPointerEvent<HTMLAnchorElement>, product: Product) => {
+    if (event.pointerType === 'mouse' && event.button !== 0) return;
+    cancelLongPress();
+    longPressFiredRef.current = false;
+    pressStartRef.current = { x: event.clientX, y: event.clientY };
+    const card = event.currentTarget;
+    pressTimerRef.current = window.setTimeout(() => {
+      pressTimerRef.current = null;
+      longPressFiredRef.current = true;
+      const rect = card.getBoundingClientRect();
+      setQuickView({
+        id: String(product.id),
+        rect: { left: rect.left, top: rect.top, width: rect.width, height: rect.height },
+      });
+      try {
+        navigator.vibrate?.(8);
+      } catch {
+        /* vibration is best-effort */
+      }
+    }, 450);
+  };
+
+  const moveLongPress = (event: ReactPointerEvent<HTMLAnchorElement>) => {
+    const start = pressStartRef.current;
+    if (!start || !pressTimerRef.current) return;
+    if (Math.hypot(event.clientX - start.x, event.clientY - start.y) > 10) {
+      cancelLongPress();
+    }
+  };
+
+  const endLongPress = () => {
+    cancelLongPress();
+    if (longPressFiredRef.current) {
+      window.setTimeout(() => {
+        longPressFiredRef.current = false;
+      }, 80);
+    }
+  };
+
+  const closeQuickView = useCallback(() => setQuickView(null), []);
 
   // Android backup export
   const handleExport = async () => {
@@ -440,7 +516,21 @@ function Home({ active }: { active: boolean }) {
               >
                 <Link
                   to={`/product/${encodeURIComponent(String(product.id))}`}
-                  className="miuix-press block"
+                  className="miuix-press block select-none"
+                  draggable={false}
+                  onPointerDown={(event) => startLongPress(event, product)}
+                  onPointerMove={moveLongPress}
+                  onPointerUp={endLongPress}
+                  onPointerCancel={endLongPress}
+                  onPointerLeave={cancelLongPress}
+                  onContextMenu={(event) => event.preventDefault()}
+                  onClick={(event) => {
+                    if (longPressFiredRef.current) {
+                      event.preventDefault();
+                      event.stopPropagation();
+                      longPressFiredRef.current = false;
+                    }
+                  }}
                 >
                   <div className="miuix-card overflow-hidden">
                     {!hideImages ? (
@@ -572,7 +662,7 @@ function Home({ active }: { active: boolean }) {
             <Plus size={26} strokeWidth={2.4} />
           </Link>
 
-          <div className="flex items-center gap-0.5 justify-self-end">
+          <div className="flex w-full items-center justify-center gap-0.5">
             {hasActive && (
               <button
                 type="button"
@@ -693,6 +783,20 @@ function Home({ active }: { active: boolean }) {
           </motion.div>
         )}
       </AnimatePresence>
+
+      {createPortal(
+        <AnimatePresence>
+          {quickView && quickProduct && (
+            <ProductQuickView
+              key="quick-view"
+              product={quickProduct}
+              anchor={quickView.rect}
+              onClose={closeQuickView}
+            />
+          )}
+        </AnimatePresence>,
+        document.body,
+      )}
     </motion.div>
   );
 }
