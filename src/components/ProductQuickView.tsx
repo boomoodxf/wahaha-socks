@@ -145,148 +145,150 @@ export function ProductQuickView({
         role="dialog"
         aria-modal="true"
         aria-label={`${product.brand} 详情预览`}
-        className="relative flex max-h-[74dvh] w-full max-w-[356px] flex-col overflow-hidden rounded-sheet border border-black/[0.06] bg-canvas shadow-[0_24px_70px_-18px_rgba(24,30,48,0.5)]"
+        className="quick-view-transform relative w-full max-w-[356px]"
       >
-        <div className="flex shrink-0 items-center justify-between px-3.5 pb-1.5 pt-3">
-          <span className="text-[12px] font-semibold text-ink-3">详情预览</span>
-          <button
-            type="button"
-            aria-label="关闭详情预览"
-            onClick={onClose}
-            className="miuix-icon-btn h-8 w-8 bg-surface-2 text-ink-2"
-          >
-            <X size={15} strokeWidth={2.4} />
-          </button>
-        </div>
+        <div className="quick-view-surface flex max-h-[74dvh] flex-col overflow-hidden rounded-sheet border border-black/[0.06] bg-canvas shadow-[0_24px_70px_-18px_rgba(24,30,48,0.5)]">
+          <div className="flex shrink-0 items-center justify-between px-3.5 pb-1.5 pt-3">
+            <span className="text-[12px] font-semibold text-ink-3">详情预览</span>
+            <button
+              type="button"
+              aria-label="关闭详情预览"
+              onClick={onClose}
+              className="miuix-icon-btn h-8 w-8 bg-surface-2 text-ink-2"
+            >
+              <X size={15} strokeWidth={2.4} />
+            </button>
+          </div>
 
-        <div className="scroll-area min-h-0 flex-1 overflow-y-auto overscroll-contain px-3.5 pb-4">
-          {/* Images: horizontal swipe */}
-          <div className="relative aspect-[4/3] overflow-hidden rounded-card border border-black/[0.06] bg-surface-2">
-            {images.length > 0 ? (
-              <>
-                <div
-                  className="scroll-area flex h-full w-full snap-x snap-mandatory overflow-x-auto overscroll-contain"
-                  onScroll={(event) => {
-                    const el = event.currentTarget;
-                    if (el.clientWidth <= 0) return;
-                    setImageIndex(Math.round(el.scrollLeft / el.clientWidth));
-                  }}
-                >
-                  {images.map((src, index) => (
-                    <div key={`${src}-${index}`} className="h-full w-full shrink-0 snap-center">
-                      <img
-                        src={src}
-                        alt={product.brand || '商品图片'}
-                        draggable={false}
-                        className="pointer-events-none h-full w-full object-cover"
-                      />
-                    </div>
-                  ))}
-                </div>
-                {images.length > 1 && (
-                  <div className="pointer-events-none absolute bottom-2.5 left-1/2 flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-ink/35 px-2.5 py-1.5">
-                    {images.map((_, index) => (
-                      <span
-                        key={index}
-                        className={
-                          index === safeImageIndex
-                            ? 'h-1.5 w-4 rounded-full bg-white transition-all duration-200'
-                            : 'h-1.5 w-1.5 rounded-full bg-white/50 transition-all duration-200'
-                        }
-                      />
+          <div className="scroll-area min-h-0 flex-1 overflow-y-auto overscroll-contain px-3.5 pb-4">
+            {/* Images: horizontal swipe */}
+            <div className="relative aspect-[4/3] overflow-hidden rounded-card border border-black/[0.06] bg-surface-2">
+              {images.length > 0 ? (
+                <>
+                  <div
+                    className="scroll-area flex h-full w-full snap-x snap-mandatory overflow-x-auto overscroll-contain"
+                    onScroll={(event) => {
+                      const el = event.currentTarget;
+                      if (el.clientWidth <= 0) return;
+                      setImageIndex(Math.round(el.scrollLeft / el.clientWidth));
+                    }}
+                  >
+                    {images.map((src, index) => (
+                      <div key={`${src}-${index}`} className="h-full w-full shrink-0 snap-center">
+                        <img
+                          src={src}
+                          alt={product.brand || '商品图片'}
+                          draggable={false}
+                          className="pointer-events-none h-full w-full object-cover"
+                        />
+                      </div>
                     ))}
                   </div>
-                )}
-              </>
-            ) : (
-              <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-ink-3">
-                <ImageOff size={24} />
-                <span className="text-xs">暂无图片</span>
-              </div>
-            )}
-          </div>
-
-          {/* Title */}
-          <div className="mt-3 flex items-start justify-between gap-2 px-0.5">
-            <h2 className="min-w-0 break-words text-[20px] font-bold leading-tight tracking-tight text-ink">
-              {product.brand}
-            </h2>
-            <span className="mt-0.5 shrink-0 rounded-full bg-brand-soft px-2.5 py-1 text-xs font-bold text-brand-dark">
-              {product.thickness}
-            </span>
-          </div>
-          <div className="mt-1.5 flex items-center gap-2 px-0.5 text-[13px] text-ink-2">
-            <span className="min-w-0 truncate">
-              {product.item_no ? `货号 ${product.item_no}` : '暂无货号'}
-            </span>
-            {product.item_no && (
-              <button
-                type="button"
-                aria-label="复制品牌与货号"
-                onClick={() => void copyText(`${product.brand} ${product.item_no}`, 'item')}
-                className="miuix-press inline-flex h-6 shrink-0 items-center gap-1 rounded-full border border-black/[0.06] bg-surface px-2 text-[11px] font-semibold text-brand-dark"
-              >
-                {copied === 'item' ? (
-                  <Check size={11} className="text-emerald-600" />
-                ) : (
-                  <Copy size={11} />
-                )}
-                {copied === 'item' ? '已复制' : '复制'}
-              </button>
-            )}
-          </div>
-
-          {/* Specs (read-only) */}
-          <div className="mt-3 grid grid-cols-2 gap-2">
-            {specs.map((spec) => (
-              <div key={spec.label} className="miuix-card min-w-0 px-2.5 py-2.5">
-                <p className="text-[11px] font-medium text-ink-3">{spec.label}</p>
-                <p
-                  className={cn(
-                    'mt-0.5 truncate text-[15px] font-semibold tabular-nums',
-                    spec.tone || 'text-ink',
+                  {images.length > 1 && (
+                    <div className="pointer-events-none absolute bottom-2.5 left-1/2 flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-ink/35 px-2.5 py-1.5">
+                      {images.map((_, index) => (
+                        <span
+                          key={index}
+                          className={
+                            index === safeImageIndex
+                              ? 'h-1.5 w-4 rounded-full bg-white transition-all duration-200'
+                              : 'h-1.5 w-1.5 rounded-full bg-white/50 transition-all duration-200'
+                          }
+                        />
+                      ))}
+                    </div>
                   )}
+                </>
+              ) : (
+                <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-ink-3">
+                  <ImageOff size={24} />
+                  <span className="text-xs">暂无图片</span>
+                </div>
+              )}
+            </div>
+
+            {/* Title */}
+            <div className="mt-3 flex items-start justify-between gap-2 px-0.5">
+              <h2 className="min-w-0 break-words text-[20px] font-bold leading-tight tracking-tight text-ink">
+                {product.brand}
+              </h2>
+              <span className="mt-0.5 shrink-0 rounded-full bg-brand-soft px-2.5 py-1 text-xs font-bold text-brand-dark">
+                {product.thickness}
+              </span>
+            </div>
+            <div className="mt-1.5 flex items-center gap-2 px-0.5 text-[13px] text-ink-2">
+              <span className="min-w-0 truncate">
+                {product.item_no ? `货号 ${product.item_no}` : '暂无货号'}
+              </span>
+              {product.item_no && (
+                <button
+                  type="button"
+                  aria-label="复制品牌与货号"
+                  onClick={() => void copyText(`${product.brand} ${product.item_no}`, 'item')}
+                  className="miuix-press inline-flex h-6 shrink-0 items-center gap-1 rounded-full border border-black/[0.06] bg-surface px-2 text-[11px] font-semibold text-brand-dark"
                 >
-                  {spec.value}
+                  {copied === 'item' ? (
+                    <Check size={11} className="text-emerald-600" />
+                  ) : (
+                    <Copy size={11} />
+                  )}
+                  {copied === 'item' ? '已复制' : '复制'}
+                </button>
+              )}
+            </div>
+
+            {/* Specs (read-only) */}
+            <div className="mt-3 grid grid-cols-2 gap-2">
+              {specs.map((spec) => (
+                <div key={spec.label} className="miuix-card min-w-0 px-2.5 py-2.5">
+                  <p className="text-[11px] font-medium text-ink-3">{spec.label}</p>
+                  <p
+                    className={cn(
+                      'mt-0.5 truncate text-[15px] font-semibold tabular-nums',
+                      spec.tone || 'text-ink',
+                    )}
+                  >
+                    {spec.value}
+                  </p>
+                </div>
+              ))}
+            </div>
+
+            {/* Link */}
+            {product.link && (
+              <section className="miuix-card mt-2.5 p-3.5">
+                <div className="flex items-center gap-1.5 text-brand">
+                  <Link2 size={14} />
+                  <h3 className="text-[12px] font-semibold text-ink-2">商品链接</h3>
+                </div>
+                <p className="mt-1.5 max-h-16 overflow-y-auto whitespace-pre-wrap break-all text-[13px] leading-relaxed text-ink-2">
+                  {product.link}
                 </p>
-              </div>
-            ))}
+                <button
+                  type="button"
+                  onClick={() => void copyText(product.link!, 'link')}
+                  className="miuix-btn-primary mt-2.5 h-9 w-full gap-1.5 text-[13px]"
+                >
+                  {copied === 'link' ? <Check size={14} /> : <Copy size={14} />}
+                  {copied === 'link' ? '已复制链接' : '复制链接'}
+                </button>
+              </section>
+            )}
+
+            {/* Comment */}
+            {product.comment && (
+              <section className="miuix-card mt-2.5 p-3.5">
+                <h3 className="text-[12px] font-semibold text-ink-2">备注</h3>
+                <p className="mt-1.5 whitespace-pre-wrap break-words text-[14px] leading-relaxed text-ink">
+                  {product.comment}
+                </p>
+              </section>
+            )}
+
+            {createdDate && (
+              <p className="pt-3 text-center text-[11px] text-ink-3">收录于 {createdDate}</p>
+            )}
           </div>
-
-          {/* Link */}
-          {product.link && (
-            <section className="miuix-card mt-2.5 p-3.5">
-              <div className="flex items-center gap-1.5 text-brand">
-                <Link2 size={14} />
-                <h3 className="text-[12px] font-semibold text-ink-2">商品链接</h3>
-              </div>
-              <p className="mt-1.5 max-h-16 overflow-y-auto whitespace-pre-wrap break-all text-[13px] leading-relaxed text-ink-2">
-                {product.link}
-              </p>
-              <button
-                type="button"
-                onClick={() => void copyText(product.link!, 'link')}
-                className="miuix-btn-primary mt-2.5 h-9 w-full gap-1.5 text-[13px]"
-              >
-                {copied === 'link' ? <Check size={14} /> : <Copy size={14} />}
-                {copied === 'link' ? '已复制链接' : '复制链接'}
-              </button>
-            </section>
-          )}
-
-          {/* Comment */}
-          {product.comment && (
-            <section className="miuix-card mt-2.5 p-3.5">
-              <h3 className="text-[12px] font-semibold text-ink-2">备注</h3>
-              <p className="mt-1.5 whitespace-pre-wrap break-words text-[14px] leading-relaxed text-ink">
-                {product.comment}
-              </p>
-            </section>
-          )}
-
-          {createdDate && (
-            <p className="pt-3 text-center text-[11px] text-ink-3">收录于 {createdDate}</p>
-          )}
         </div>
       </motion.div>
     </motion.div>

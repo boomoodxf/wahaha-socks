@@ -317,3 +317,19 @@ a:focus-visible,
 .stock-pop {
   animation: stock-pop 0.2s cubic-bezier(0.22, 0.61, 0.36, 1);
 }
+
+/* Quick-view window: keep the animated wrapper and the painted surface on
+   stable, permanently promoted compositor layers. Turning the rounded,
+   clipped, scrollable surface's own transform layer on/off mid-spring made
+   Android WebView drop its background/header for a single frame. */
+.quick-view-transform {
+  will-change: transform;
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+}
+
+.quick-view-surface {
+  will-change: transform;
+  transform: translateZ(0);
+  contain: paint;
+}
