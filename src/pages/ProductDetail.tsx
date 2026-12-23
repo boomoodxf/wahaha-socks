@@ -1,5 +1,5 @@
 import { useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, Pencil, Trash2, Copy, Check, Link2, ImageOff, PackageX } from 'lucide-react';
+import { ArrowLeft, Pencil, Trash2, Copy, Check, Link2, ImageOff, PackageX, Minus, Plus } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useEffect, useRef, useState } from 'react';
 import { useProductStore } from '@/store/useProductStore';
@@ -9,7 +9,7 @@ import { ImageViewer } from '@/components/ImageViewer';
 import { confirmAction } from '@/lib/confirm';
 import { toast } from '@/lib/toast';
 import { getCrotchLabel, getMaterialLabel } from '@/lib/filters';
-import { normalizeStock } from '@/lib/utils';
+import { cn, MAX_STOCK, normalizeStock } from '@/lib/utils';
 
 const formatDate = (value: string) => {
   const date = new Date(value);
@@ -22,12 +22,15 @@ const formatDate = (value: string) => {
 export default function ProductDetail({ direction }: { direction: 'forward' | 'backward' }) {
   const navigate = useNavigate();
   const { id } = useParams();
-  const { products, deleteProduct } = useProductStore();
+  const { products, deleteProduct, updateProduct } = useProductStore();
   const [isCopiedItem, setIsCopiedItem] = useState(false);
   const [isCopiedLink, setIsCopiedLink] = useState(false);
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
   const [slideDirection, setSlideDirection] = useState(1);
   const [showImageModal, setShowImageModal] = useState(false);
+  const [stockDraft, setStockDraft] = useState<string | null>(null);
+  const [stockSaved, setStockSaved] = useState(false);
+  const stockSavedTimerRef = useRef<number | null>(null);
   const previousProductIdRef = useRef<string | null>(null);
 
   const safeDecode = (value: string) => {
@@ -48,8 +51,17 @@ export default function ProductDetail({ direction }: { direction: 'forward' | 'b
       setCurrentImageIndex(0);
       setSlideDirection(1);
       setShowImageModal(false);
+      setStockDraft(null);
+      setStockSaved(false);
     }
   }, [product?.id]);
+
+  useEffect(
+    () => () => {
+      if (stockSavedTimerRef.current) window.clearTimeout(stockSavedTimerRef.current);
+    },
+    [],
+  );
 
   const handleDelete = async () => {
     if (!product) return;
@@ -135,8 +147,38 @@ export default function ProductDetail({ direction }: { direction: 'forward' | 'b
     { label: '厚度', value: product.thickness || '—', alert: false },
     { label: '材质', value: materialLabel, alert: false },
     { label: '裆型', value: crotchLabel, alert: false },
-    { label: '库存', value: String(stock), alert: stock === 0 },
   ];
+
+  const flashStockSaved = () => {
+    setStockSaved(true);
+    if (stockSavedTimerRef.current) window.clearTimeout(stockSavedTimerRef.current);
+    stockSavedTimerRef.current = window.setTimeout(() => setStockSaved(false), 1400);
+  };
+
+  const applyStock = (next: number) => {
+    const clamped = Math.min(MAX_STOCK, Math.max(0, Math.floor(next)));
+    if (clamped === stock) return;
+    updateProduct({ ...product, stock: clamped });
+    flashStockSaved();
+  };
+
+  const bumpStock = (delta: number) => {
+    const draftNumber = stockDraft === null ? null : Number.parseInt(stockDraft || '0', 10);
+    const base =
+      draftNumber === null || Number.isNaN(draftNumber)
+        ? stock
+        : Math.min(MAX_STOCK, Math.max(0, draftNumber));
+    setStockDraft(null);
+    applyStock(base + delta);
+  };
+
+  const commitStockDraft = () => {
+    if (stockDraft === null) return;
+    const parsed = Number.parseInt(stockDraft, 10);
+    const next = Number.isFinite(parsed) ? parsed : stock;
+    setStockDraft(null);
+    applyStock(next);
+  };
 
   return (
     <motion.div
@@ -293,17 +335,97 @@ export default function ProductDetail({ direction }: { direction: 'forward' | 'b
                 className="miuix-card min-w-0 px-3 py-3"
               >
                 <p className="text-[11px] font-medium text-ink-3">{spec.label}</p>
-                <p
-                  className={
-                    spec.alert
-                      ? 'mt-0.5 truncate text-[15px] font-semibold tabular-nums text-danger'
-                      : 'mt-0.5 truncate text-[15px] font-semibold tabular-nums text-ink'
-                  }
-                >
+                <p className="mt-0.5 truncate text-[15px] font-semibold tabular-nums text-ink">
                   {spec.value}
                 </p>
               </div>
             ))}
+
+            {/* Inline stock quick editor */}
+            <div className="miuix-card min-w-0 px-2.5 py-2.5">
+              <div className="flex items-center justify-between gap-1 px-0.5">
+                <p className="text-[11px] font-medium text-ink-3">库存</p>
+                <span
+                  role="status"
+                  aria-live="polite"
+                  className={cn(
+                    'text-[10px] font-semibold text-brand transition-opacity duration-200',
+                    stockSaved && stockDraft === null ? 'opacity-100' : 'opacity-0',
+                  )}
+                >
+                  已保存
+                </span>
+              </div>
+              <div className="mt-1 flex items-center gap-1">
+                <button
+                  type="button"
+                  aria-label="减少库存"
+                  disabled={stock <= 0}
+                  onPointerDown={(event) => event.preventDefault()}
+                  onClick={() => bumpStock(-1)}
+                  className="miuix-icon-btn h-8 w-8 shrink-0 bg-surface-2 text-ink disabled:opacity-35"
+                >
+                  <Minus size={15} strokeWidth={2.6} />
+                </button>
+                <div className="min-w-0 flex-1">
+                  {stockDraft === null ? (
+                    <button
+                      type="button"
+                      aria-label={`库存 ${stock}，点击直接修改`}
+                      onClick={() => setStockDraft(String(stock))}
+                      className={cn(
+                        'miuix-press block w-full rounded-lg py-1 text-center text-[17px] font-semibold leading-none tabular-nums underline decoration-ink-3/60 decoration-dotted underline-offset-[5px]',
+                        stock === 0
+                          ? 'text-danger'
+                          : stock <= 3
+                            ? 'text-amber-600'
+                            : 'text-ink',
+                      )}
+                    >
+                      <span key={stock} className="stock-pop inline-block">
+                        {stock}
+                      </span>
+                    </button>
+                  ) : (
+                    <input
+                      autoFocus
+                      type="text"
+                      inputMode="numeric"
+                      pattern="[0-9]*"
+                      enterKeyHint="done"
+                      maxLength={6}
+                      value={stockDraft}
+                      aria-label="库存数量"
+                      onChange={(event) =>
+                        setStockDraft(event.target.value.replace(/\D+/g, '').slice(0, 6))
+                      }
+                      onFocus={(event) => event.currentTarget.select()}
+                      onBlur={commitStockDraft}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Enter') {
+                          event.preventDefault();
+                          event.currentTarget.blur();
+                        } else if (event.key === 'Escape') {
+                          event.preventDefault();
+                          setStockDraft(null);
+                        }
+                      }}
+                      className="mx-auto block w-full max-w-[84px] rounded-lg border border-brand bg-surface px-1 py-1 text-center text-[17px] font-semibold leading-none tabular-nums text-ink outline-none ring-4 ring-brand/15"
+                    />
+                  )}
+                </div>
+                <button
+                  type="button"
+                  aria-label="增加库存"
+                  disabled={stock >= MAX_STOCK}
+                  onPointerDown={(event) => event.preventDefault()}
+                  onClick={() => bumpStock(1)}
+                  className="miuix-icon-btn h-8 w-8 shrink-0 bg-surface-2 text-ink disabled:opacity-35"
+                >
+                  <Plus size={15} strokeWidth={2.6} />
+                </button>
+              </div>
+            </div>
           </div>
 
           {/* Link */}

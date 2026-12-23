@@ -293,3 +293,20 @@ a:focus-visible,
   -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
 }
+
+/* Stock quick-edit value pop (transform-only, no layout shift) */
+@keyframes stock-pop {
+  0% {
+    transform: scale(1);
+  }
+  35% {
+    transform: scale(1.14);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.stock-pop {
+  animation: stock-pop 0.2s cubic-bezier(0.22, 0.61, 0.36, 1);
+}
