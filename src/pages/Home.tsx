@@ -393,14 +393,13 @@ function Home({ active }: { active: boolean }) {
               aria-label="无图模式"
               onClick={() => setHideImages(!hideImages)}
               className={cn(
-                'miuix-press flex h-10 items-center gap-1.5 rounded-full px-4 text-[13px] font-semibold',
+                'miuix-press flex h-10 w-10 items-center justify-center rounded-full',
                 hideImages
                   ? 'bg-brand text-white shadow-[0_4px_12px_-4px_rgba(52,130,255,0.6)]'
                   : 'bg-surface text-ink-2 border border-black/[0.06]',
               )}
             >
-              <ImageOff size={15} strokeWidth={2.2} />
-              无图
+              <ImageOff size={17} strokeWidth={2.2} />
             </button>
           )}
         </div>
