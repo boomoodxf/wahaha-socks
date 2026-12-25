@@ -27,6 +27,14 @@ export const decodeBase64ToUtf8 = (value: string) => {
   return textDecoder.decode(binaryStringToBytes(atob(value)));
 };
 
+export const encodeBytesToBase64 = (bytes: Uint8Array) => {
+  return btoa(bytesToBinaryString(bytes));
+};
+
+export const decodeBase64ToBytes = (value: string) => {
+  return binaryStringToBytes(atob(value));
+};
+
 const looksLikeMojibake = (value: string) =>
   /Ã.|Â.|æ.|å.|ä.|é.|è.|ç.|ð.|þ.|Ã|Â|æ|å|ä|é|è|ç/.test(value);
 

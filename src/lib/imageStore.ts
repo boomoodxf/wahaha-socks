@@ -86,7 +86,7 @@ const dataUrlToBlob = (dataUrl: string) => {
   return new Blob([decodeURIComponent(body)], { type: mime });
 };
 
-const blobToDataUrl = (blob: Blob) =>
+export const blobToDataUrl = (blob: Blob) =>
   new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result));
@@ -100,12 +100,36 @@ const pendingUrls = new Map<string, Promise<string>>();
 
 export const getCachedImageUrl = (ref: string) => urlCache.get(ref) ?? null;
 
-/** Stores a data URL as a blob and returns its `localimg:` reference. */
-export const saveImage = async (dataUrl: string): Promise<string> => {
-  const blob = dataUrlToBlob(dataUrl);
+/** Stores a blob and returns its `localimg:` reference. */
+export const saveImageBlob = async (blob: Blob): Promise<string> => {
   const ref = `${REF_PREFIX}${newImageId()}`;
   await withStore('readwrite', (store) => store.put(blob, ref));
   return ref;
+};
+
+/** Stores a data URL as a blob and returns its `localimg:` reference. */
+export const saveImage = async (dataUrl: string): Promise<string> =>
+  saveImageBlob(dataUrlToBlob(dataUrl));
+
+/** Reads the raw image bytes for a stored ref or inline data URL. Remote URLs return null. */
+export const getImageBlob = async (src: string | null | undefined): Promise<Blob | null> => {
+  if (!src) return null;
+  if (isLocalImageRef(src)) {
+    try {
+      return (await withStore<Blob | undefined>('readonly', (store) => store.get(src))) ?? null;
+    } catch (error) {
+      console.warn('Failed to read stored image blob:', error);
+      return null;
+    }
+  }
+  if (src.startsWith('data:')) {
+    try {
+      return dataUrlToBlob(src);
+    } catch {
+      return null;
+    }
+  }
+  return null;
 };
 
 /** Resolves any image source to something an <img> can display. */

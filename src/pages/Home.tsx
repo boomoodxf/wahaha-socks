@@ -36,11 +36,17 @@ import { App as CapacitorApp } from '@capacitor/app';
 import { FilePicker } from '@capawesome/capacitor-file-picker';
 import { pageTransition } from '@/lib/pageTransition';
 import { checkForAppUpdate, installLatestApk, type AppUpdateProgress } from '@/lib/appUpdate';
-import { decodeBase64ToUtf8, encodeUtf8ToBase64, repairBackupValue } from '@/lib/backupCodec';
+import { decodeBase64ToBytes, decodeBase64ToUtf8, encodeBytesToBase64 } from '@/lib/backupCodec';
 import { BottomSheet } from '@/components/BottomSheet';
 import { ProductQuickView, type QuickViewAnchor } from '@/components/ProductQuickView';
 import { ResolvedImage } from '@/components/ResolvedImage';
-import { localizeProductImages, materializeProductImages } from '@/lib/imageStore';
+import {
+  buildBackupArchive,
+  isZipBackup,
+  parseLegacyBackup,
+  parseZipBackup,
+  restoreBackupProducts,
+} from '@/lib/backupArchive';
 import { confirmAction } from '@/lib/confirm';
 import { toast } from '@/lib/toast';
 import { cn, normalizeStock } from '@/lib/utils';
@@ -254,18 +260,18 @@ function Home({ active }: { active: boolean }) {
     setMoreOpen(false);
     await wait(220);
 
-    const fileName = `wahaha_backup_${new Date().toISOString().split('T')[0]}.json`;
+    const fileName = `wahaha_backup_${new Date().toISOString().split('T')[0]}.zip`;
     let data = '';
 
     try {
-      // Images live in blob storage; expand them back to data URLs so the
-      // backup file stays self-contained and compatible with older versions.
-      const exportable = await Promise.all(products.map((product) => materializeProductImages(product)));
-      data = JSON.stringify(repairBackupValue(exportable), null, 2);
+      // Images are stored raw inside the zip (no base64 inflation), which
+      // shrinks the backup by roughly a quarter compared to the old JSON file.
+      const archive = await buildBackupArchive(products);
+      data = encodeBytesToBase64(archive);
 
       await Filesystem.writeFile({
         path: fileName,
-        data: encodeUtf8ToBase64(data),
+        data,
         directory: Directory.Cache,
       });
 
@@ -285,7 +291,7 @@ function Home({ active }: { active: boolean }) {
       try {
         await Filesystem.writeFile({
           path: fileName,
-          data: encodeUtf8ToBase64(data),
+          data,
           directory: Directory.Documents,
         });
         toast('已保存到文档目录，可在文件管理器中查看');
@@ -303,40 +309,40 @@ function Home({ active }: { active: boolean }) {
 
     try {
       const result = await FilePicker.pickFiles({
-        types: ['application/json'],
+        types: ['application/json', 'application/zip', 'application/x-zip-compressed', 'application/octet-stream'],
         readData: true,
       });
 
       const file = result.files?.[0];
       if (!file?.data) return;
 
-      // FilePicker returns base64 bytes. Decode as UTF-8 instead of using atob()
-      // directly, otherwise Chinese text becomes mojibake like "æ°¸æ˜¥".
-      const jsonContent = decodeBase64ToUtf8(file.data);
-      const parsed = JSON.parse(jsonContent);
-      const json = repairBackupValue(parsed);
-      if (!Array.isArray(json)) {
-        toast('文件格式错误：必须是商品数组', 'error');
-        return;
+      // FilePicker returns base64 bytes. Decode as bytes first so both the new
+      // zip archive and legacy JSON backups (UTF-8, Chinese text) can be read.
+      const rawBytes = decodeBase64ToBytes(file.data);
+      let parsedProducts: Product[];
+      let images: ReturnType<typeof parseZipBackup>['images'] | undefined;
+      if (isZipBackup(rawBytes)) {
+        const parsed = parseZipBackup(rawBytes);
+        parsedProducts = parsed.products;
+        images = parsed.images;
+      } else {
+        const jsonContent = decodeBase64ToUtf8(file.data);
+        parsedProducts = parseLegacyBackup(jsonContent);
       }
 
       const confirmed = await confirmAction({
-        title: `导入 ${json.length} 个商品？`,
+        title: `导入 ${parsedProducts.length} 个商品？`,
         description: `导入后将覆盖当前收藏的 ${products.length} 个商品，此操作无法撤销。`,
         confirmText: '覆盖导入',
         tone: 'danger',
       });
 
       if (confirmed) {
-        const normalized = (json as Product[]).map((item) => ({
-          ...item,
-          stock: normalizeStock(item?.stock),
-        }));
-        // Backups carry inline data URLs; move them into blob storage before
-        // committing so localStorage only receives lightweight references.
-        const localized = await Promise.all(normalized.map((item) => localizeProductImages(item)));
-        setProducts(localized);
-        toast(`已导入 ${localized.length} 个商品`);
+        // Both formats end up as blob references; legacy backups carry inline
+        // data URLs, zip backups carry raw image entries.
+        const restored = await restoreBackupProducts(parsedProducts, images);
+        setProducts(restored);
+        toast(`已导入 ${restored.length} 个商品`);
       }
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
@@ -716,13 +722,13 @@ function Home({ active }: { active: boolean }) {
           <SheetRow
             icon={<Upload size={18} />}
             title="导出备份"
-            subtitle="把全部商品导出为 JSON 文件"
+            subtitle="把全部商品打包为压缩备份文件（.zip）"
             onClick={() => void handleExport()}
           />
           <SheetRow
             icon={<Download size={18} />}
             title="导入备份"
-            subtitle="从备份文件恢复，将覆盖当前数据"
+            subtitle="支持 .zip 压缩备份与旧版 .json 备份，将覆盖当前数据"
             onClick={() => void handleImportClick()}
           />
           <SheetRow
