@@ -19,11 +19,12 @@ function StockBadge({ stock }: { stock: number }) {
     <span
       aria-label={`库存 ${stock}`}
       className={cn(
-        'shrink-0 rounded-full px-1.5 py-1 text-[10px] font-semibold leading-none tabular-nums',
+        'inline-flex shrink-0 items-center gap-1 rounded-full px-1.5 py-1 text-[10px] font-semibold leading-none tabular-nums',
         tone,
       )}
     >
-      库存 {stock}
+      {stock <= 3 && <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-current" />}
+      {stock}
     </span>
   );
 }
@@ -144,10 +145,14 @@ export const ProductCard = memo(function ProductCard({
                   alt={product.brand || '商品图片'}
                   loading="lazy"
                   decoding="async"
-                  className="pointer-events-none h-full w-full object-cover"
+                  className={cn(
+                    'pointer-events-none h-full w-full object-cover',
+                    stock === 0 && 'opacity-85 saturate-[.45]',
+                  )}
                 />
+                <div className="pointer-events-none absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-black/[0.12] to-transparent" />
                 {product.cover_url_2 && (
-                  <span className="absolute right-2 top-2 flex h-6 items-center gap-1 rounded-full bg-ink/45 px-2 text-[10px] font-semibold text-white">
+                  <span className="absolute right-2 top-2 flex h-6 items-center gap-1 rounded-full bg-ink/40 px-2 text-[10px] font-semibold text-white ring-1 ring-white/20">
                     <Images size={11} />
                     2
                   </span>
@@ -155,42 +160,43 @@ export const ProductCard = memo(function ProductCard({
               </div>
               <div className="px-3 pb-3 pt-2.5">
                 <div className="flex items-center justify-between gap-1.5">
-                  <p className="min-w-0 truncate text-[15px] font-semibold leading-snug text-ink">
+                  <p className="min-w-0 truncate text-[15px] font-semibold leading-snug tracking-tight text-ink">
                     {product.brand}
                   </p>
                   <StockBadge stock={stock} />
                 </div>
-                <p className="mt-1 truncate text-xs text-ink-2">
-                  <span className="font-semibold text-brand-dark">{product.thickness}</span>
-                  <span className="mx-1 text-ink-3">·</span>
-                  {getMaterialLabel(product.material)}
-                  {product.item_no && (
-                    <>
-                      <span className="mx-1 text-ink-3">·</span>
-                      {product.item_no}
-                    </>
-                  )}
+                <div className="mt-2 flex min-w-0 items-center gap-1.5">
+                  <span className="shrink-0 rounded-md bg-brand-soft px-1.5 py-0.5 text-[11px] font-semibold leading-none text-brand-dark">
+                    {product.thickness}
+                  </span>
+                  <span className="min-w-0 truncate text-xs text-ink-2">
+                    {getMaterialLabel(product.material)}
+                  </span>
+                </div>
+                <p className="mt-1.5 h-4 truncate text-[11px] leading-4 tabular-nums text-ink-3">
+                  {product.item_no ? `货号 ${product.item_no}` : '\u00A0'}
                 </p>
               </div>
             </>
           ) : (
             <div className="px-3.5 py-3">
               <div className="flex items-center justify-between gap-1.5">
-                <p className="min-w-0 truncate text-[15px] font-semibold leading-snug text-ink">
+                <p className="min-w-0 truncate text-[15px] font-semibold leading-snug tracking-tight text-ink">
                   {product.brand}
                 </p>
                 <StockBadge stock={stock} />
               </div>
-              <p className="mt-1 truncate text-xs text-ink-2">
-                <span className="font-semibold text-brand-dark">{product.thickness}</span>
-                <span className="mx-1 text-ink-3">·</span>
-                {getMaterialLabel(product.material)}
+              <div className="mt-2 flex min-w-0 items-center gap-1.5">
+                <span className="shrink-0 rounded-md bg-brand-soft px-1.5 py-0.5 text-[11px] font-semibold leading-none text-brand-dark">
+                  {product.thickness}
+                </span>
+                <span className="min-w-0 truncate text-xs text-ink-2">
+                  {getMaterialLabel(product.material)}
+                </span>
+              </div>
+              <p className="mt-1.5 h-4 truncate text-[11px] leading-4 tabular-nums text-ink-3">
+                {product.item_no ? `货号 ${product.item_no}` : '\u00A0'}
               </p>
-              {product.item_no && (
-                <p className="mt-1.5 truncate text-[11px] tabular-nums text-ink-3">
-                  货号 {product.item_no}
-                </p>
-              )}
             </div>
           )}
         </div>
