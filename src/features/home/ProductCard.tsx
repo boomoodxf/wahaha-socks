@@ -158,14 +158,14 @@ export const ProductCard = memo(function ProductCard({
                   </span>
                 )}
               </div>
-              <div className="px-3 pb-3 pt-2.5">
+              <div className="px-3 pb-2.5 pt-2.5">
                 <div className="flex items-center justify-between gap-1.5">
                   <p className="min-w-0 truncate text-[15px] font-semibold leading-snug tracking-tight text-ink">
                     {product.brand}
                   </p>
                   <StockBadge stock={stock} />
                 </div>
-                <div className="mt-2 flex min-w-0 items-center gap-1.5">
+                <div className="mt-1.5 flex min-w-0 items-center gap-1.5">
                   <span className="shrink-0 rounded-md bg-brand-soft px-1.5 py-0.5 text-[11px] font-semibold leading-none text-brand-dark">
                     {product.thickness}
                   </span>
@@ -179,14 +179,14 @@ export const ProductCard = memo(function ProductCard({
               </div>
             </>
           ) : (
-            <div className="px-3.5 py-3">
+            <div className="px-3 py-2.5">
               <div className="flex items-center justify-between gap-1.5">
                 <p className="min-w-0 truncate text-[15px] font-semibold leading-snug tracking-tight text-ink">
                   {product.brand}
                 </p>
                 <StockBadge stock={stock} />
               </div>
-              <div className="mt-2 flex min-w-0 items-center gap-1.5">
+              <div className="mt-1.5 flex min-w-0 items-center gap-1.5">
                 <span className="shrink-0 rounded-md bg-brand-soft px-1.5 py-0.5 text-[11px] font-semibold leading-none text-brand-dark">
                   {product.thickness}
                 </span>

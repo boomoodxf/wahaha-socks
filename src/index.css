@@ -215,7 +215,7 @@ a:focus-visible,
 .product-card {
   contain: layout paint style;
   content-visibility: auto;
-  contain-intrinsic-size: 175px 322px;
+  contain-intrinsic-size: 175px 314px;
 }
 
 .product-card img {
