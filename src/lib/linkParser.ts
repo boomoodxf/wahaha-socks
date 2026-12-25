@@ -190,17 +190,79 @@ export const extractPageText = (html: string): string => {
   return [title, ogTitle, description, keywords].filter(Boolean).join(' ').slice(0, 3000);
 };
 
+export type ProductPageData = {
+  text: string;
+  images: string[];
+};
+
+const MOBILE_UA =
+  'Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36';
+
+const IMAGE_META_PATTERNS = [
+  /<meta[^>]+(?:property|name)\s*=\s*["'](?:og:image(?::secure_url|:url)?|twitter:image(?::src)?)["'][^>]*?content\s*=\s*["']([^"']+)["']/gi,
+  /<meta[^>]+content\s*=\s*["']([^"']+)["'][^>]*?(?:property|name)\s*=\s*["'](?:og:image(?::secure_url|:url)?|twitter:image(?::src)?)["']/gi,
+  /<link[^>]+rel\s*=\s*["']image_src["'][^>]*?href\s*=\s*["']([^"']+)["']/gi,
+];
+
+const IMAGE_URL_PATTERN = /(?:https?:)?\/\/[^\s"'<>\\]+?\.(?:jpe?g|png|webp)(?:[?#][^\s"'<>\\]*)?/gi;
+
+const BAD_IMAGE_HINT =
+  /(?:logo|favicon|sprite|avatar|qrcode|qr[-_]?code|placeholder|loading|blank|spacer|pixel|icon|banner|head|footer|nav_|_nav|shoplogo|sellericon)/i;
+
+const normalizeImageUrl = (raw: string, baseUrl?: string): string | null => {
+  let cleaned = decodeEntities(raw).trim().replace(/\\u002F/gi, '/').replace(/\\\//g, '/');
+  if (!cleaned || cleaned.startsWith('data:')) return null;
+  if (cleaned.startsWith('//')) cleaned = `https:${cleaned}`;
+  if (!/^https?:\/\//i.test(cleaned)) {
+    if (!baseUrl) return null;
+    try {
+      cleaned = new URL(cleaned, baseUrl).toString();
+    } catch {
+      return null;
+    }
+  }
+  if (!/\.(?:jpe?g|png|webp)(?:[?#]|$)/i.test(cleaned)) return null;
+  if (BAD_IMAGE_HINT.test(cleaned)) return null;
+  return cleaned;
+};
+
+/** Pulls candidate product images out of a page: og:image / twitter:image first, then inline image URLs. */
+export const extractPageImages = (html: string, baseUrl?: string): string[] => {
+  if (!html) return [];
+  const seen = new Set<string>();
+  const images: string[] = [];
+  const push = (raw: string | undefined) => {
+    if (!raw) return;
+    const url = normalizeImageUrl(raw, baseUrl);
+    if (!url || seen.has(url)) return;
+    seen.add(url);
+    images.push(url);
+  };
+
+  for (const pattern of IMAGE_META_PATTERNS) {
+    for (const match of html.matchAll(pattern)) push(match[1]);
+  }
+  for (const match of html.matchAll(IMAGE_URL_PATTERN)) push(match[0]);
+
+  return images.slice(0, 8);
+};
+
+const getHeader = (headers: Record<string, string> | undefined, name: string): string => {
+  if (!headers) return '';
+  const key = Object.keys(headers).find((item) => item.toLowerCase() === name.toLowerCase());
+  return key ? headers[key] || '' : '';
+};
+
 /**
- * Best-effort fetch of the product page HTML (native HTTP on Android, fetch on
- * web where CORS may block it). Returns extracted title/description text.
+ * Best-effort single fetch of the product page (native HTTP on Android, fetch on
+ * web where CORS may block it). Returns title/description text plus image URLs.
  */
-export const fetchProductTextFromUrl = async (url: string): Promise<string | null> => {
+export const fetchProductPage = async (url: string): Promise<ProductPageData | null> => {
   try {
     const response = await CapacitorHttp.get({
       url,
       headers: {
-        'User-Agent':
-          'Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36',
+        'User-Agent': MOBILE_UA,
         'Accept-Language': 'zh-CN,zh;q=0.9',
       },
       connectTimeout: 6000,
@@ -209,8 +271,46 @@ export const fetchProductTextFromUrl = async (url: string): Promise<string | nul
     });
     if (response.status < 200 || response.status >= 400) return null;
     const html = typeof response.data === 'string' ? response.data : '';
+    if (!html) return null;
     const text = extractPageText(html);
-    return text || null;
+    const images = extractPageImages(html, response.url || url);
+    if (!text && images.length === 0) return null;
+    return { text, images };
+  } catch {
+    return null;
+  }
+};
+
+export const fetchProductTextFromUrl = async (url: string): Promise<string | null> => {
+  const page = await fetchProductPage(url);
+  return page?.text || null;
+};
+
+/** Downloads an image URL as a data URL (base64 string on both native and web). */
+export const fetchImageAsDataUrl = async (imageUrl: string, referer?: string): Promise<string | null> => {
+  try {
+    const headers: Record<string, string> = {
+      'User-Agent': MOBILE_UA,
+      Accept: 'image/avif,image/webp,image/apng,image/*,*/*;q=0.8',
+      'Accept-Language': 'zh-CN,zh;q=0.9',
+    };
+    if (referer) headers.Referer = referer;
+    const response = await CapacitorHttp.get({
+      url: imageUrl,
+      headers,
+      connectTimeout: 5000,
+      readTimeout: 10000,
+      responseType: 'blob',
+    });
+    if (response.status < 200 || response.status >= 400) return null;
+    const contentType = getHeader(response.headers as Record<string, string>, 'content-type');
+    if (contentType && !/^image\//i.test(contentType)) return null;
+    const data = response.data;
+    if (typeof data !== 'string' || data.length < 1024) return null;
+    // Guard against huge originals (base64 is ~4/3 of the binary size).
+    if (data.length > 16 * 1024 * 1024) return null;
+    const mime = (contentType || 'image/jpeg').split(';')[0].trim() || 'image/jpeg';
+    return data.startsWith('data:') ? data : `data:${mime};base64,${data}`;
   } catch {
     return null;
   }

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, Camera, ImagePlus, X, ClipboardPaste, LoaderCircle, Minus, Plus } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -19,7 +19,8 @@ import {
   describeCrotchOption,
   describeMaterialOption,
   extractProductInfo,
-  fetchProductTextFromUrl,
+  fetchImageAsDataUrl,
+  fetchProductPage,
   type LinkParseResult,
 } from '@/lib/linkParser';
 
@@ -68,6 +69,8 @@ export default function AddProduct({ direction }: { direction: 'forward' | 'back
   const routeId = id ? safeDecode(id) : undefined;
   const { addProduct, updateProduct, products } = useProductStore();
   const [imagePreviews, setImagePreviews] = useState<string[]>([]);
+  const imagePreviewsRef = useRef<string[]>([]);
+  imagePreviewsRef.current = imagePreviews;
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isParsing, setIsParsing] = useState(false);
 
@@ -298,19 +301,35 @@ export default function AddProduct({ direction }: { direction: 'forward' | 'back
     return filled;
   };
 
-  // 解析分享文案 / 链接文本；文案里没有可识别信息时再尝试抓取商品页标题
+  // 解析分享文案 / 链接文本；需要时抓取一次商品页，补全文字信息并尝试取主图
   const parseAndFill = async (raw: string) => {
     const knownBrands = Array.from(new Set(products.map((p) => p.brand).filter(Boolean)));
     const info = extractProductInfo(raw, knownBrands);
     setValue('link', info.url || raw.trim(), { shouldDirty: true });
 
     let filled = applyParsedInfo(info);
-    if (filled.length === 0 && info.url) {
+    let imageAdded = false;
+    const needText = filled.length === 0;
+    const needImage = imagePreviewsRef.current.length === 0;
+
+    if (info.url && (needText || needImage)) {
       setIsParsing(true);
       try {
-        const pageText = await fetchProductTextFromUrl(info.url);
-        if (pageText) {
-          filled = applyParsedInfo(extractProductInfo(pageText, knownBrands));
+        const page = await fetchProductPage(info.url);
+        if (page) {
+          if (needText && page.text) {
+            filled = applyParsedInfo(extractProductInfo(page.text, knownBrands));
+          }
+          if (needImage && imagePreviewsRef.current.length === 0) {
+            for (const imageUrl of page.images.slice(0, 4)) {
+              const dataUrl = await fetchImageAsDataUrl(imageUrl, info.url);
+              if (dataUrl && imagePreviewsRef.current.length === 0) {
+                setImagePreviews([dataUrl]);
+                imageAdded = true;
+                break;
+              }
+            }
+          }
         }
       } finally {
         setIsParsing(false);
@@ -318,7 +337,9 @@ export default function AddProduct({ direction }: { direction: 'forward' | 'back
     }
 
     if (filled.length > 0) {
-      toast(`已识别并填入：${filled.join(' · ')}`);
+      toast(`已填入：${filled.join(' · ')}${imageAdded ? ' +主图' : ''}`);
+    } else if (imageAdded) {
+      toast('已自动添加商品主图，其他信息请手动补充');
     } else {
       toast('已填入链接，未识别到品牌/厚度/货号，请手动补充', 'info');
     }
