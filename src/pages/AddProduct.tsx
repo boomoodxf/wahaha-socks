@@ -15,6 +15,13 @@ import { cn, MAX_STOCK, normalizeStock } from '@/lib/utils';
 import { toast } from '@/lib/toast';
 import { requestHomeScrollReset } from '@/lib/homeScroll';
 import { getImageDataUrl, saveImage } from '@/lib/imageStore';
+import {
+  describeCrotchOption,
+  describeMaterialOption,
+  extractProductInfo,
+  fetchProductTextFromUrl,
+  type LinkParseResult,
+} from '@/lib/linkParser';
 
 const MAX_IMAGES = 2;
 const EASE: [number, number, number, number] = [0.22, 0.61, 0.36, 1];
@@ -62,6 +69,7 @@ export default function AddProduct({ direction }: { direction: 'forward' | 'back
   const { addProduct, updateProduct, products } = useProductStore();
   const [imagePreviews, setImagePreviews] = useState<string[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isParsing, setIsParsing] = useState(false);
 
   const {
     register,
@@ -246,12 +254,81 @@ export default function AddProduct({ direction }: { direction: 'forward' | 'back
     toast('已设为主图', 'info');
   };
 
+  // 把解析结果写入表单，返回实际填入的字段说明（用于 toast 提示）
+  const applyParsedInfo = (info: LinkParseResult): string[] => {
+    const filled: string[] = [];
+
+    if (info.brand) {
+      setValue('brand', info.brand, { shouldDirty: true, shouldValidate: true });
+      filled.push(info.brand);
+    }
+
+    if (info.thickness) {
+      const isKnown = THICKNESS_OPTIONS.includes(info.thickness);
+      setValue('thickness_select', isKnown ? info.thickness : 'Other', { shouldDirty: true, shouldValidate: true });
+      setValue('thickness_custom', isKnown ? '' : info.thickness, { shouldDirty: true, shouldValidate: true });
+      filled.push(info.thickness);
+    }
+
+    if (info.item_no) {
+      setValue('item_no', info.item_no, { shouldDirty: true, shouldValidate: true });
+      filled.push(info.item_no);
+    }
+
+    if (info.material) {
+      const isKnown = MATERIAL_OPTIONS.some((opt) => opt.value === info.material);
+      setValue('material_select', isKnown ? info.material : 'Other', { shouldDirty: true, shouldValidate: true });
+      setValue('material_custom', isKnown ? '' : describeMaterialOption(info.material), {
+        shouldDirty: true,
+        shouldValidate: true,
+      });
+      filled.push(describeMaterialOption(info.material));
+    }
+
+    if (info.crotch_type) {
+      const isKnown = CROTCH_TYPE_OPTIONS.some((opt) => opt.value === info.crotch_type);
+      setValue('crotch_type_select', isKnown ? info.crotch_type : 'Other', { shouldDirty: true, shouldValidate: true });
+      setValue('crotch_type_custom', isKnown ? '' : describeCrotchOption(info.crotch_type), {
+        shouldDirty: true,
+        shouldValidate: true,
+      });
+      filled.push(describeCrotchOption(info.crotch_type));
+    }
+
+    return filled;
+  };
+
+  // 解析分享文案 / 链接文本；文案里没有可识别信息时再尝试抓取商品页标题
+  const parseAndFill = async (raw: string) => {
+    const knownBrands = Array.from(new Set(products.map((p) => p.brand).filter(Boolean)));
+    const info = extractProductInfo(raw, knownBrands);
+    setValue('link', info.url || raw.trim(), { shouldDirty: true });
+
+    let filled = applyParsedInfo(info);
+    if (filled.length === 0 && info.url) {
+      setIsParsing(true);
+      try {
+        const pageText = await fetchProductTextFromUrl(info.url);
+        if (pageText) {
+          filled = applyParsedInfo(extractProductInfo(pageText, knownBrands));
+        }
+      } finally {
+        setIsParsing(false);
+      }
+    }
+
+    if (filled.length > 0) {
+      toast(`已识别并填入：${filled.join(' · ')}`);
+    } else {
+      toast('已填入链接，未识别到品牌/厚度/货号，请手动补充', 'info');
+    }
+  };
+
   const pasteLink = async () => {
     try {
       const { value } = await Clipboard.read();
       if (value) {
-        setValue('link', value, { shouldDirty: true });
-        toast('已粘贴剪贴板内容');
+        await parseAndFill(value);
       } else {
         toast('剪贴板是空的', 'info');
       }
@@ -664,19 +741,27 @@ export default function AddProduct({ direction }: { direction: 'forward' | 'back
                   <input
                     id="link"
                     {...register('link')}
-                    placeholder="粘贴或输入商品链接"
+                    onPaste={(event) => {
+                      const text = event.clipboardData.getData('text');
+                      if (!text.trim()) return;
+                      event.preventDefault();
+                      void parseAndFill(text);
+                    }}
+                    placeholder="粘贴分享文案或链接，自动识别品牌 / D 数 / 货号"
                     autoComplete="off"
                     className={cn(inputClass, 'min-w-0 flex-1')}
                   />
                   <button
                     type="button"
                     aria-label="粘贴剪贴板内容"
+                    disabled={isParsing}
                     onClick={() => void pasteLink()}
-                    className="miuix-btn-primary h-12 w-12 shrink-0"
+                    className="miuix-btn-primary h-12 w-12 shrink-0 disabled:opacity-50"
                   >
-                    <ClipboardPaste size={18} />
+                    {isParsing ? <LoaderCircle size={18} className="animate-spin" /> : <ClipboardPaste size={18} />}
                   </button>
                 </div>
+                <p className="mt-1.5 px-1 text-xs text-ink-3">支持淘宝 / 京东等分享文案，自动填入识别到的信息</p>
               </div>
               <div>
                 <label htmlFor="comment" className={labelClass}>
