@@ -145,10 +145,7 @@ export const ProductCard = memo(function ProductCard({
                   alt={product.brand || '商品图片'}
                   loading="lazy"
                   decoding="async"
-                  className={cn(
-                    'pointer-events-none h-full w-full object-cover',
-                    stock === 0 && 'opacity-85 saturate-[.45]',
-                  )}
+                  className="pointer-events-none h-full w-full object-cover"
                 />
                 <div className="pointer-events-none absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-black/[0.12] to-transparent" />
                 {product.cover_url_2 && (
