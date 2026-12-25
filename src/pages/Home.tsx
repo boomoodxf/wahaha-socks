@@ -39,6 +39,8 @@ import { checkForAppUpdate, installLatestApk, type AppUpdateProgress } from '@/l
 import { decodeBase64ToUtf8, encodeUtf8ToBase64, repairBackupValue } from '@/lib/backupCodec';
 import { BottomSheet } from '@/components/BottomSheet';
 import { ProductQuickView, type QuickViewAnchor } from '@/components/ProductQuickView';
+import { ResolvedImage } from '@/components/ResolvedImage';
+import { localizeProductImages, materializeProductImages } from '@/lib/imageStore';
 import { confirmAction } from '@/lib/confirm';
 import { toast } from '@/lib/toast';
 import { cn, normalizeStock } from '@/lib/utils';
@@ -252,10 +254,15 @@ function Home({ active }: { active: boolean }) {
     setMoreOpen(false);
     await wait(220);
 
-    const data = JSON.stringify(repairBackupValue(products), null, 2);
     const fileName = `wahaha_backup_${new Date().toISOString().split('T')[0]}.json`;
+    let data = '';
 
     try {
+      // Images live in blob storage; expand them back to data URLs so the
+      // backup file stays self-contained and compatible with older versions.
+      const exportable = await Promise.all(products.map((product) => materializeProductImages(product)));
+      data = JSON.stringify(repairBackupValue(exportable), null, 2);
+
       await Filesystem.writeFile({
         path: fileName,
         data: encodeUtf8ToBase64(data),
@@ -325,8 +332,11 @@ function Home({ active }: { active: boolean }) {
           ...item,
           stock: normalizeStock(item?.stock),
         }));
-        setProducts(normalized);
-        toast(`已导入 ${normalized.length} 个商品`);
+        // Backups carry inline data URLs; move them into blob storage before
+        // committing so localStorage only receives lightweight references.
+        const localized = await Promise.all(normalized.map((item) => localizeProductImages(item)));
+        setProducts(localized);
+        toast(`已导入 ${localized.length} 个商品`);
       }
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
@@ -539,7 +549,7 @@ function Home({ active }: { active: boolean }) {
                     {!hideImages ? (
                       <>
                         <div className="relative aspect-[3/4] overflow-hidden bg-surface-2">
-                          <img
+                          <ResolvedImage
                             src={product.cover_url}
                             alt={product.brand || '商品图片'}
                             loading="lazy"

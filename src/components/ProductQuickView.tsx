@@ -4,6 +4,7 @@ import { Check, Copy, ImageOff, Link2, X } from 'lucide-react';
 import { Clipboard } from '@capacitor/clipboard';
 import { Product } from '@/types';
 import { getCrotchLabel, getMaterialLabel } from '@/lib/filters';
+import { useResolvedImages } from '@/hooks/useImageSrc';
 import { cn, normalizeStock } from '@/lib/utils';
 import { toast } from '@/lib/toast';
 import { pushOverlay } from '@/lib/overlay';
@@ -38,6 +39,7 @@ export function ProductQuickView({
   onClose: () => void;
 }) {
   const images = [product.cover_url, product.cover_url_2].filter(Boolean) as string[];
+  const resolvedImages = useResolvedImages(images);
   const [imageIndex, setImageIndex] = useState(0);
   const [copied, setCopied] = useState<'item' | 'link' | null>(null);
   const copiedTimerRef = useRef<number | null>(null);
@@ -173,10 +175,10 @@ export function ProductQuickView({
                       setImageIndex(Math.round(el.scrollLeft / el.clientWidth));
                     }}
                   >
-                    {images.map((src, index) => (
-                      <div key={`${src}-${index}`} className="h-full w-full shrink-0 snap-center">
+                    {resolvedImages.map((src, index) => (
+                      <div key={`${images[index]}-${index}`} className="h-full w-full shrink-0 snap-center">
                         <img
-                          src={src}
+                          src={src || undefined}
                           alt={product.brand || '商品图片'}
                           draggable={false}
                           className="pointer-events-none h-full w-full object-cover"

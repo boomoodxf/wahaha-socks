@@ -14,6 +14,7 @@ import { pageTransition, pageVariants } from '@/lib/pageTransition';
 import { cn, MAX_STOCK, normalizeStock } from '@/lib/utils';
 import { toast } from '@/lib/toast';
 import { requestHomeScrollReset } from '@/lib/homeScroll';
+import { getImageDataUrl, saveImage } from '@/lib/imageStore';
 
 const MAX_IMAGES = 2;
 const EASE: [number, number, number, number] = [0.22, 0.61, 0.36, 1];
@@ -87,6 +88,7 @@ export default function AddProduct({ direction }: { direction: 'forward' | 'back
   });
 
   useEffect(() => {
+    let cancelled = false;
     if (routeId) {
       const productToEdit = products.find((p) => String(p.id) === String(routeId));
       if (productToEdit) {
@@ -108,16 +110,19 @@ export default function AddProduct({ direction }: { direction: 'forward' | 'back
           comment: productToEdit.comment || '',
         });
 
-        const images = [productToEdit.cover_url];
-        if (productToEdit.cover_url_2) {
-          images.push(productToEdit.cover_url_2);
-        }
-        setImagePreviews(images.filter(Boolean));
+        // Stored images are blob references; previews edit data URLs.
+        const sources = [productToEdit.cover_url, productToEdit.cover_url_2].filter(Boolean) as string[];
+        void Promise.all(sources.map((src) => getImageDataUrl(src))).then((resolved) => {
+          if (!cancelled) setImagePreviews(resolved.filter(Boolean));
+        });
       }
     } else {
       // 清空图片预览，避免从编辑页返回时残留数据
       setImagePreviews([]);
     }
+    return () => {
+      cancelled = true;
+    };
   }, [routeId, products, reset]);
 
   const selectedThickness = watch('thickness_select');
@@ -261,8 +266,19 @@ export default function AddProduct({ direction }: { direction: 'forward' | 'back
     setIsSubmitting(true);
 
     try {
-      const coverImage = await compressImageDataUrl(imagePreviews[0]);
-      const secondImage = imagePreviews[1] ? await compressImageDataUrl(imagePreviews[1]) : null;
+      const storeImage = async (dataUrl: string) => {
+        const compressed = await compressImageDataUrl(dataUrl);
+        try {
+          return await saveImage(compressed);
+        } catch (error) {
+          // Fall back to the inline data URL if blob storage is unavailable.
+          console.warn('Failed to store image as blob, keeping inline:', error);
+          return compressed;
+        }
+      };
+
+      const coverImage = await storeImage(imagePreviews[0]);
+      const secondImage = imagePreviews[1] ? await storeImage(imagePreviews[1]) : null;
 
       const productData: Product = {
         id: routeId || generateProductId(),

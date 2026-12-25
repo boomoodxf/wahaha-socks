@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type Touch, type TouchEvent a
 import { motion } from 'framer-motion';
 import { X } from 'lucide-react';
 import { pushOverlay } from '@/lib/overlay';
+import { useResolvedImages } from '@/hooks/useImageSrc';
 
 interface ImageViewerProps {
   images: string[];
@@ -38,6 +39,7 @@ const distance = (a: Touch, b: Touch) => Math.hypot(a.clientX - b.clientX, a.cli
 
 export function ImageViewer({ images, index, onIndexChange, onClose, alt }: ImageViewerProps) {
   const count = images.length;
+  const resolvedImages = useResolvedImages(images);
   const safeIndex = count === 0 ? 0 : ((index % count) + count) % count;
 
   const containerRef = useRef<HTMLDivElement>(null);
@@ -319,7 +321,7 @@ export function ImageViewer({ images, index, onIndexChange, onClose, alt }: Imag
         <div ref={contentRef} className="will-change-transform">
           <img
             ref={imgRef}
-            src={images[safeIndex]}
+            src={resolvedImages[safeIndex] || undefined}
             alt={alt || '商品图片'}
             draggable={false}
             onLoad={() => {

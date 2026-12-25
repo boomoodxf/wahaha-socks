@@ -6,6 +6,7 @@ import { useProductStore } from '@/store/useProductStore';
 import { Clipboard } from '@capacitor/clipboard';
 import { pageTransition, pageVariants } from '@/lib/pageTransition';
 import { ImageViewer } from '@/components/ImageViewer';
+import { useResolvedImages } from '@/hooks/useImageSrc';
 import { confirmAction } from '@/lib/confirm';
 import { toast } from '@/lib/toast';
 import { getCrotchLabel, getMaterialLabel } from '@/lib/filters';
@@ -97,6 +98,9 @@ export default function ProductDetail({ direction }: { direction: 'forward' | 'b
     }
   };
 
+  const images = product ? ([product.cover_url, product.cover_url_2].filter(Boolean) as string[]) : [];
+  const resolvedImages = useResolvedImages(images);
+
   if (!product) {
     return (
       <motion.div
@@ -123,8 +127,8 @@ export default function ProductDetail({ direction }: { direction: 'forward' | 'b
     );
   }
 
-  const images = [product.cover_url, product.cover_url_2].filter(Boolean) as string[];
   const safeImageIndex = images.length === 0 ? 0 : currentImageIndex % images.length;
+  const heroSrc = resolvedImages[safeImageIndex];
   const hasMultipleImages = images.length > 1;
   const materialLabel = getMaterialLabel(product.material);
   const crotchLabel = getCrotchLabel(product.crotch_type);
@@ -236,7 +240,7 @@ export default function ProductDetail({ direction }: { direction: 'forward' | 'b
               <AnimatePresence initial={false} custom={slideDirection} mode="sync">
                 <motion.img
                   key={images[safeImageIndex]}
-                  src={images[safeImageIndex]}
+                  src={heroSrc || undefined}
                   alt={product.brand || '商品图片'}
                   custom={slideDirection}
                   className="absolute inset-0 h-full w-full object-cover"

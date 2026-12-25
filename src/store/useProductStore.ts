@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { Product } from '@/types';
+import { pruneUnusedImages } from '@/lib/imageStore';
 
 interface ProductStore {
   products: Product[];
@@ -57,19 +58,41 @@ const INITIAL_MOCK_PRODUCTS: Product[] = [
 
 export const useProductStore = create<ProductStore>()(
   persist(
-    (set) => ({
-      products: INITIAL_MOCK_PRODUCTS,
-      addProduct: (product) => set((state) => ({ 
-        products: [product, ...state.products] 
-      })),
-      updateProduct: (updatedProduct) => set((state) => ({
-        products: state.products.map((p) => p.id === updatedProduct.id ? updatedProduct : p)
-      })),
-      deleteProduct: (id) => set((state) => ({
-        products: state.products.filter((p) => p.id !== id)
-      })),
-      setProducts: (products) => set({ products }),
-    }),
+    (set) => {
+      // Images are stored as blobs keyed by reference; drop any blob that is no
+      // longer referenced after products change (delete, replace, overwrite).
+      const pruneLater = () => {
+        window.setTimeout(() => {
+          void pruneUnusedImages(useProductStore.getState().products);
+        }, 0);
+      };
+
+      return {
+        products: INITIAL_MOCK_PRODUCTS,
+        addProduct: (product) => {
+          set((state) => ({
+            products: [product, ...state.products],
+          }));
+          pruneLater();
+        },
+        updateProduct: (updatedProduct) => {
+          set((state) => ({
+            products: state.products.map((p) => (p.id === updatedProduct.id ? updatedProduct : p)),
+          }));
+          pruneLater();
+        },
+        deleteProduct: (id) => {
+          set((state) => ({
+            products: state.products.filter((p) => p.id !== id),
+          }));
+          pruneLater();
+        },
+        setProducts: (products) => {
+          set({ products });
+          pruneLater();
+        },
+      };
+    },
     {
       name: 'product-storage',
     }
