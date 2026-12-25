@@ -4,6 +4,7 @@ import App from './App'
 import './index.css'
 import { useProductStore } from '@/store/useProductStore'
 import { migrateProductImages, pruneUnusedImages } from '@/lib/imageStore'
+import { backfillMissingThumbnails } from '@/lib/thumbnailBackfill'
 
 const boot = async () => {
   try {
@@ -22,6 +23,11 @@ const boot = async () => {
       <App />
     </StrictMode>,
   )
+
+  // Generate small grid thumbnails in the background after first paint.
+  window.setTimeout(() => {
+    void backfillMissingThumbnails()
+  }, 300)
 }
 
 void boot()

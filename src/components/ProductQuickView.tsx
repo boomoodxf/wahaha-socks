@@ -38,7 +38,10 @@ export function ProductQuickView({
   anchor: QuickViewAnchor | null;
   onClose: () => void;
 }) {
-  const images = [product.cover_url, product.cover_url_2].filter(Boolean) as string[];
+  const images = [
+    product.thumb_url || product.cover_url,
+    product.thumb_url_2 || product.cover_url_2,
+  ].filter(Boolean) as string[];
   const resolvedImages = useResolvedImages(images);
   const [imageIndex, setImageIndex] = useState(0);
   const [copied, setCopied] = useState<'item' | 'link' | null>(null);

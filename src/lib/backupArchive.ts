@@ -73,7 +73,12 @@ export const buildBackupArchive = async (products: Product[]): Promise<Uint8Arra
   for (const product of products) {
     const cover = await packImage(product.cover_url);
     const cover2 = product.cover_url_2 ? await packImage(product.cover_url_2) : product.cover_url_2;
-    metadata.push({ ...product, cover_url: cover ?? '', cover_url_2: cover2 ?? null });
+    const copy: Product = { ...product, cover_url: cover ?? '', cover_url_2: cover2 ?? null };
+    // Thumbnails are device-local derivatives; drop them so backups stay small
+    // and the receiving device regenerates them.
+    delete copy.thumb_url;
+    delete copy.thumb_url_2;
+    metadata.push(copy);
   }
 
   const jsonBytes = encoder.encode(JSON.stringify(repairBackupValue(metadata), null, 2));
@@ -140,6 +145,8 @@ export const restoreBackupProducts = async (
         ...item,
         cover_url: cover,
         cover_url_2: cover2 ?? null,
+        thumb_url: null,
+        thumb_url_2: null,
         stock: normalizeStock(item?.stock),
       };
     }),

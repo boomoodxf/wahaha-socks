@@ -26,7 +26,8 @@ export function useImageSrc(src?: string | null) {
       return;
     }
     let cancelled = false;
-    setResolved('');
+    // Keep showing the previous image while the next one resolves to avoid a
+    // blank flash (e.g. when the grid swaps an original for its thumbnail).
     resolveImageSrc(src)
       .then((url) => {
         if (!cancelled) setResolved(url);

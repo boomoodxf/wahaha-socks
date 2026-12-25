@@ -4,7 +4,6 @@ import {
   ChevronRight,
   Download,
   ImageOff,
-  Images,
   MoreHorizontal,
   Plus,
   RefreshCw,
@@ -26,7 +25,6 @@ import {
   useMemo,
   useRef,
   useState,
-  type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from 'react';
 import { useProductStore } from '@/store/useProductStore';
@@ -39,7 +37,7 @@ import { checkForAppUpdate, installLatestApk, type AppUpdateProgress } from '@/l
 import { decodeBase64ToBytes, decodeBase64ToUtf8, encodeBytesToBase64 } from '@/lib/backupCodec';
 import { BottomSheet } from '@/components/BottomSheet';
 import { ProductQuickView, type QuickViewAnchor } from '@/components/ProductQuickView';
-import { ResolvedImage } from '@/components/ResolvedImage';
+import { ProductCard } from '@/features/home/ProductCard';
 import {
   buildBackupArchive,
   isZipBackup,
@@ -49,7 +47,8 @@ import {
 } from '@/lib/backupArchive';
 import { confirmAction } from '@/lib/confirm';
 import { toast } from '@/lib/toast';
-import { cn, normalizeStock } from '@/lib/utils';
+import { cn } from '@/lib/utils';
+import { backfillMissingThumbnails } from '@/lib/thumbnailBackfill';
 import { useHideCardImages } from '@/hooks/useHideCardImages';
 import { consumeHomeScrollReset } from '@/lib/homeScroll';
 import {
@@ -57,7 +56,6 @@ import {
   describeFilters,
   emptyFilters,
   filterProducts,
-  getMaterialLabel,
   matchesFilters,
   matchesQuery,
 } from '@/lib/filters';
@@ -104,27 +102,6 @@ function SheetRow({
   );
 }
 
-function StockBadge({ stock }: { stock: number }) {
-  const tone =
-    stock === 0
-      ? 'bg-danger/10 text-danger'
-      : stock <= 3
-        ? 'bg-amber-50 text-amber-600'
-        : 'bg-surface-2 text-ink-2';
-
-  return (
-    <span
-      aria-label={`库存 ${stock}`}
-      className={cn(
-        'shrink-0 rounded-full px-1.5 py-1 text-[10px] font-semibold leading-none tabular-nums',
-        tone,
-      )}
-    >
-      库存 {stock}
-    </span>
-  );
-}
-
 function Home({ active }: { active: boolean }) {
   const products = useProductStore((state) => state.products);
   const setProducts = useProductStore((state) => state.setProducts);
@@ -134,6 +111,10 @@ function Home({ active }: { active: boolean }) {
   const [hideImages, setHideImages] = useHideCardImages();
   const [activeFilters, setActiveFilters] = useState<FilterState>(emptyFilters);
   const [query, setQuery] = useState('');
+  // Applied query lags behind the input while a Chinese IME is composing so
+  // the grid does not churn on every pinyin keystroke.
+  const [filterQuery, setFilterQuery] = useState('');
+  const composingRef = useRef(false);
   const [filterOpen, setFilterOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [isCheckingUpdate, setIsCheckingUpdate] = useState(false);
@@ -141,20 +122,10 @@ function Home({ active }: { active: boolean }) {
   const [updateTargetVersion, setUpdateTargetVersion] = useState<string | null>(null);
   const [appVersion, setAppVersion] = useState(__APP_VERSION__);
   const [quickView, setQuickView] = useState<{ id: string; rect: QuickViewAnchor } | null>(null);
-  const pressTimerRef = useRef<number | null>(null);
-  const pressStartRef = useRef<{ x: number; y: number } | null>(null);
-  const longPressFiredRef = useRef(false);
 
   const quickProduct = quickView
     ? products.find((item) => String(item.id) === quickView.id) ?? null
     : null;
-
-  useEffect(
-    () => () => {
-      if (pressTimerRef.current) window.clearTimeout(pressTimerRef.current);
-    },
-    [],
-  );
 
   // Home sits underneath the detail/edit pages; make it inert while covered.
   useEffect(() => {
@@ -178,20 +149,33 @@ function Home({ active }: { active: boolean }) {
   }, []);
 
   const filteredProducts = useMemo(
-    () => filterProducts(products, activeFilters, query),
-    [products, activeFilters, query],
+    () => filterProducts(products, activeFilters, filterQuery),
+    [products, activeFilters, filterQuery],
   );
 
   const countFor = useCallback(
     (filters: FilterState) =>
-      products.filter((product) => matchesFilters(product, filters) && matchesQuery(product, query)).length,
-    [products, query],
+      products.filter((product) => matchesFilters(product, filters) && matchesQuery(product, filterQuery)).length,
+    [products, filterQuery],
   );
 
   const activeFilterCount = countActiveFilters(activeFilters);
   const chips = describeFilters(activeFilters);
-  const trimmedQuery = query.trim();
+  const trimmedQuery = filterQuery.trim();
   const hasActive = chips.length > 0 || trimmedQuery.length > 0;
+  // Entry animation only plays for the plain grid; search/filter results show
+  // up immediately instead of re-fading on every keystroke or chip change.
+  const animateCards = !hasActive;
+
+  const handleQueryChange = (value: string) => {
+    setQuery(value);
+    if (!composingRef.current) setFilterQuery(value);
+  };
+
+  const clearSearch = () => {
+    setQuery('');
+    setFilterQuery('');
+  };
 
   const removeChip = (key: 'thickness' | 'material' | 'crotch_type', chipValue: string) => {
     setActiveFilters((prev) => ({
@@ -202,56 +186,12 @@ function Home({ active }: { active: boolean }) {
 
   const clearAll = () => {
     setActiveFilters(emptyFilters());
-    setQuery('');
+    clearSearch();
   };
 
-  // Long-press a card to open a read-only floating preview.
-  const cancelLongPress = () => {
-    if (pressTimerRef.current) {
-      window.clearTimeout(pressTimerRef.current);
-      pressTimerRef.current = null;
-    }
-    pressStartRef.current = null;
-  };
-
-  const startLongPress = (event: ReactPointerEvent<HTMLAnchorElement>, product: Product) => {
-    if (event.pointerType === 'mouse' && event.button !== 0) return;
-    cancelLongPress();
-    longPressFiredRef.current = false;
-    pressStartRef.current = { x: event.clientX, y: event.clientY };
-    const card = event.currentTarget;
-    pressTimerRef.current = window.setTimeout(() => {
-      pressTimerRef.current = null;
-      longPressFiredRef.current = true;
-      const rect = card.getBoundingClientRect();
-      setQuickView({
-        id: String(product.id),
-        rect: { left: rect.left, top: rect.top, width: rect.width, height: rect.height },
-      });
-      try {
-        navigator.vibrate?.(8);
-      } catch {
-        /* vibration is best-effort */
-      }
-    }, 450);
-  };
-
-  const moveLongPress = (event: ReactPointerEvent<HTMLAnchorElement>) => {
-    const start = pressStartRef.current;
-    if (!start || !pressTimerRef.current) return;
-    if (Math.hypot(event.clientX - start.x, event.clientY - start.y) > 10) {
-      cancelLongPress();
-    }
-  };
-
-  const endLongPress = () => {
-    cancelLongPress();
-    if (longPressFiredRef.current) {
-      window.setTimeout(() => {
-        longPressFiredRef.current = false;
-      }, 80);
-    }
-  };
+  const handleCardLongPress = useCallback((product: Product, rect: QuickViewAnchor) => {
+    setQuickView({ id: String(product.id), rect });
+  }, []);
 
   const closeQuickView = useCallback(() => setQuickView(null), []);
 
@@ -343,6 +283,8 @@ function Home({ active }: { active: boolean }) {
         const restored = await restoreBackupProducts(parsedProducts, images);
         setProducts(restored);
         toast(`已导入 ${restored.length} 个商品`);
+        // Imported products have no thumbnails yet; generate them in the background.
+        void backfillMissingThumbnails();
       }
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
@@ -478,7 +420,14 @@ function Home({ active }: { active: boolean }) {
               />
               <input
                 value={query}
-                onChange={(event) => setQuery(event.target.value)}
+                onChange={(event) => handleQueryChange(event.target.value)}
+                onCompositionStart={() => {
+                  composingRef.current = true;
+                }}
+                onCompositionEnd={(event) => {
+                  composingRef.current = false;
+                  setFilterQuery(event.currentTarget.value);
+                }}
                 type="text"
                 inputMode="search"
                 enterKeyHint="search"
@@ -493,7 +442,7 @@ function Home({ active }: { active: boolean }) {
                 <button
                   type="button"
                   aria-label="清空搜索"
-                  onClick={() => setQuery('')}
+                  onClick={clearSearch}
                   className="miuix-icon-btn absolute right-1.5 top-1/2 h-8 w-8 -translate-y-1/2 text-ink-3"
                 >
                   <X size={16} />
@@ -522,98 +471,17 @@ function Home({ active }: { active: boolean }) {
 
         {filteredProducts.length > 0 ? (
           <main className="grid grid-cols-2 gap-x-3 gap-y-4 px-4 pt-1">
-            {filteredProducts.map((product, index) => {
-              const stock = normalizeStock(product.stock);
-              return (
-              <div
+            {filteredProducts.map((product, index) => (
+              <ProductCard
                 key={product.id}
-                className="product-card fade-up"
-                style={{ animationDelay: `${Math.min(index * 35, 240)}ms` }}
-              >
-                <Link
-                  to={`/product/${encodeURIComponent(String(product.id))}`}
-                  className={cn(
-                    'miuix-press block select-none',
-                    quickView?.id === String(product.id) && 'quick-view-source',
-                  )}
-                  draggable={false}
-                  onPointerDown={(event) => startLongPress(event, product)}
-                  onPointerMove={moveLongPress}
-                  onPointerUp={endLongPress}
-                  onPointerCancel={endLongPress}
-                  onPointerLeave={cancelLongPress}
-                  onContextMenu={(event) => event.preventDefault()}
-                  onClick={(event) => {
-                    if (longPressFiredRef.current) {
-                      event.preventDefault();
-                      event.stopPropagation();
-                      longPressFiredRef.current = false;
-                    }
-                  }}
-                >
-                  <div className="miuix-card overflow-hidden">
-                    {!hideImages ? (
-                      <>
-                        <div className="relative aspect-[3/4] overflow-hidden bg-surface-2">
-                          <ResolvedImage
-                            src={product.cover_url}
-                            alt={product.brand || '商品图片'}
-                            loading="lazy"
-                            decoding="async"
-                            className="pointer-events-none h-full w-full object-cover"
-                          />
-                          {product.cover_url_2 && (
-                            <span className="absolute right-2 top-2 flex h-6 items-center gap-1 rounded-full bg-ink/45 px-2 text-[10px] font-semibold text-white">
-                              <Images size={11} />
-                              2
-                            </span>
-                          )}
-                        </div>
-                        <div className="px-3 pb-3 pt-2.5">
-                          <div className="flex items-center justify-between gap-1.5">
-                            <p className="min-w-0 truncate text-[15px] font-semibold leading-snug text-ink">
-                              {product.brand}
-                            </p>
-                            <StockBadge stock={stock} />
-                          </div>
-                          <p className="mt-1 truncate text-xs text-ink-2">
-                            <span className="font-semibold text-brand-dark">{product.thickness}</span>
-                            <span className="mx-1 text-ink-3">·</span>
-                            {getMaterialLabel(product.material)}
-                            {product.item_no && (
-                              <>
-                                <span className="mx-1 text-ink-3">·</span>
-                                {product.item_no}
-                              </>
-                            )}
-                          </p>
-                        </div>
-                      </>
-                    ) : (
-                      <div className="px-3.5 py-3">
-                        <div className="flex items-center justify-between gap-1.5">
-                          <p className="min-w-0 truncate text-[15px] font-semibold leading-snug text-ink">
-                            {product.brand}
-                          </p>
-                          <StockBadge stock={stock} />
-                        </div>
-                        <p className="mt-1 truncate text-xs text-ink-2">
-                          <span className="font-semibold text-brand-dark">{product.thickness}</span>
-                          <span className="mx-1 text-ink-3">·</span>
-                          {getMaterialLabel(product.material)}
-                        </p>
-                        {product.item_no && (
-                          <p className="mt-1.5 truncate text-[11px] tabular-nums text-ink-3">
-                            货号 {product.item_no}
-                          </p>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                </Link>
-              </div>
-              );
-            })}
+                product={product}
+                hideImages={hideImages}
+                animate={animateCards}
+                animationDelay={animateCards ? Math.min(index * 35, 240) : 0}
+                quickViewActive={quickView?.id === String(product.id)}
+                onLongPress={handleCardLongPress}
+              />
+            ))}
           </main>
         ) : products.length === 0 ? (
           <div className="fade-up flex flex-col items-center px-8 pb-10 pt-20 text-center">

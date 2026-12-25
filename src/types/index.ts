@@ -8,6 +8,9 @@ export interface Product {
   material: string;
   cover_url: string;
   cover_url_2?: string | null;
+  /** Smaller grid/quick-view variants; fall back to cover_url when absent. */
+  thumb_url?: string | null;
+  thumb_url_2?: string | null;
   link: string | null;
   comment: string | null;
   stock?: number;

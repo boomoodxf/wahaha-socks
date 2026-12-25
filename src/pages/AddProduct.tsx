@@ -90,7 +90,11 @@ export default function AddProduct({ direction }: { direction: 'forward' | 'back
   useEffect(() => {
     let cancelled = false;
     if (routeId) {
-      const productToEdit = products.find((p) => String(p.id) === String(routeId));
+      // Read once for this product id; background updates (e.g. thumbnail
+      // generation) must not reset the form while the user is editing.
+      const productToEdit = useProductStore
+        .getState()
+        .products.find((p) => String(p.id) === String(routeId));
       if (productToEdit) {
         const isCustomThickness = !THICKNESS_OPTIONS.includes(productToEdit.thickness || '');
         const isCustomMaterial = !MATERIAL_OPTIONS.some((opt) => opt.value === productToEdit.material);
@@ -123,7 +127,7 @@ export default function AddProduct({ direction }: { direction: 'forward' | 'back
     return () => {
       cancelled = true;
     };
-  }, [routeId, products, reset]);
+  }, [routeId, reset]);
 
   const selectedThickness = watch('thickness_select');
   const selectedMaterial = watch('material_select');
@@ -269,11 +273,16 @@ export default function AddProduct({ direction }: { direction: 'forward' | 'back
       const storeImage = async (dataUrl: string) => {
         const compressed = await compressImageDataUrl(dataUrl);
         try {
-          return await saveImage(compressed);
+          const full = await saveImage(compressed);
+          // Grid cards and the quick view only need a small variant; keep the
+          // 1400px original for detail pages and the full-screen viewer.
+          const thumbData = await compressImageDataUrl(dataUrl, 480, 0.7);
+          const thumb = await saveImage(thumbData).catch(() => null);
+          return { full, thumb };
         } catch (error) {
           // Fall back to the inline data URL if blob storage is unavailable.
           console.warn('Failed to store image as blob, keeping inline:', error);
-          return compressed;
+          return { full: compressed, thumb: null };
         }
       };
 
@@ -290,8 +299,10 @@ export default function AddProduct({ direction }: { direction: 'forward' | 'back
         crotch_type: data.crotch_type_select === 'Other' ? data.crotch_type_custom?.trim() || 'Other' : data.crotch_type_select,
         thickness: data.thickness_select === 'Other' ? data.thickness_custom?.trim() || 'Other' : data.thickness_select,
         material: data.material_select === 'Other' ? data.material_custom?.trim() || 'Other' : data.material_select,
-        cover_url: coverImage,
-        cover_url_2: secondImage,
+        cover_url: coverImage.full,
+        cover_url_2: secondImage?.full ?? null,
+        thumb_url: coverImage.thumb,
+        thumb_url_2: secondImage?.thumb ?? null,
         stock: normalizeStock(data.stock),
         link: data.link?.trim() || null,
         comment: data.comment?.trim() || null,

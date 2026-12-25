@@ -111,6 +111,68 @@ export const saveImageBlob = async (blob: Blob): Promise<string> => {
 export const saveImage = async (dataUrl: string): Promise<string> =>
   saveImageBlob(dataUrlToBlob(dataUrl));
 
+/** Creates a downscaled JPEG thumbnail blob for grid / quick-view rendering. */
+export const createThumbnailBlob = async (
+  source: Blob,
+  maxSide = 480,
+  quality = 0.7,
+): Promise<Blob | null> => {
+  if (typeof document === 'undefined') return null;
+  let objectUrl: string | null = null;
+  try {
+    let width = 0;
+    let height = 0;
+    let drawable: CanvasImageSource | null = null;
+    let release: () => void = () => {};
+
+    if (typeof createImageBitmap === 'function') {
+      try {
+        const bitmap = await createImageBitmap(source);
+        width = bitmap.width;
+        height = bitmap.height;
+        drawable = bitmap;
+        release = () => bitmap.close();
+      } catch {
+        drawable = null;
+      }
+    }
+
+    if (!drawable) {
+      objectUrl = URL.createObjectURL(source);
+      const image = new Image();
+      await new Promise<void>((resolve, reject) => {
+        image.onload = () => resolve();
+        image.onerror = () => reject(new Error('Failed to decode image'));
+        image.src = objectUrl!;
+      });
+      width = image.naturalWidth;
+      height = image.naturalHeight;
+      drawable = image;
+    }
+
+    if (!drawable || width <= 0 || height <= 0) return null;
+    const ratio = Math.min(1, maxSide / Math.max(width, height));
+    const targetWidth = Math.max(1, Math.round(width * ratio));
+    const targetHeight = Math.max(1, Math.round(height * ratio));
+    const canvas = document.createElement('canvas');
+    canvas.width = targetWidth;
+    canvas.height = targetHeight;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+    ctx.drawImage(drawable, 0, 0, targetWidth, targetHeight);
+    const blob = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob(resolve, 'image/jpeg', quality),
+    );
+    release();
+    return blob;
+  } catch (error) {
+    console.warn('Failed to create thumbnail:', error);
+    return null;
+  } finally {
+    if (objectUrl) URL.revokeObjectURL(objectUrl);
+  }
+};
+
 /** Reads the raw image bytes for a stored ref or inline data URL. Remote URLs return null. */
 export const getImageBlob = async (src: string | null | undefined): Promise<Blob | null> => {
   if (!src) return null;
@@ -181,11 +243,15 @@ const dropImage = async (ref: string) => {
 export const collectImageRefs = (products: Product[]) => {
   const refs = new Set<string>();
   for (const product of products) {
-    if (typeof product.cover_url === 'string' && isLocalImageRef(product.cover_url)) {
-      refs.add(product.cover_url);
-    }
-    if (typeof product.cover_url_2 === 'string' && isLocalImageRef(product.cover_url_2)) {
-      refs.add(product.cover_url_2);
+    for (const value of [
+      product.cover_url,
+      product.cover_url_2,
+      product.thumb_url,
+      product.thumb_url_2,
+    ]) {
+      if (typeof value === 'string' && isLocalImageRef(value)) {
+        refs.add(value);
+      }
     }
   }
   return refs;
@@ -255,5 +321,6 @@ export const localizeProductImages = async (product: Product): Promise<Product> 
 
   const cover = await localizeValue(product.cover_url);
   const cover2 = product.cover_url_2 ? await localizeValue(product.cover_url_2) : product.cover_url_2;
-  return { ...product, cover_url: cover, cover_url_2: cover2 ?? null };
+  // Thumbnails are regenerated on-device rather than carried in backups.
+  return { ...product, cover_url: cover, cover_url_2: cover2 ?? null, thumb_url: null, thumb_url_2: null };
 };
